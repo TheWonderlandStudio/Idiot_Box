@@ -3,6 +3,15 @@
 All notable changes to Idiot Box are documented here.
 Older releases: see [GitHub Releases](https://github.com/TheWonderlandStudio/Idiot_Box/releases).
 
+## [Unreleased]
+
+### Added
+- **MCP recording** - a new `record` tool captures video from a specific browser
+  panel tab (through the DevTools Protocol), a whole screen, or a specific
+  application window, with `sources`, `start`, `stop`, `status` and `cancel`
+  actions. Recordings are encoded as WebM by Chromium and saved to the temp
+  directory or a caller-supplied path.
+
 ## [0.1.32] - 2026-11-21
 
 ### Added

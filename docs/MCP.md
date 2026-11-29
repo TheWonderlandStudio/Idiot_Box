@@ -96,7 +96,7 @@ Any other client: point a **Streamable HTTP** MCP transport at that URL.
 
 Tool list and tool output dominate LLM context cost. This server is deliberately lean:
 
-- **15 grouped tools** (was 66): cost is paid once per tool definition, so 66 verbose
+- **16 grouped tools** (was 66): cost is paid once per tool definition, so 66 verbose
   schemas plus per-field descriptions would be re-charged on every turn. Groups share
   one schema and one `action` enum instead of repeating field descriptions per tool.
 - No `title` fields and no per-field `.describe()` text — the field name plus the
@@ -129,6 +129,7 @@ Most tools take an `action` enum. Full parameter lists are in `electron/main/mcp
 | `runtime` | install the mise runtime |
 | `invoke` | `channels` (list all IPC channels, optional `filter`), `call` (channel + JSON `args` array) |
 | `browser` | `open`, `tabs`, `navigate`, `read`, `snapshot`, `click`, `type`, `press`, `scroll`, `screenshot`, `eval`, `wait`, `back`, `forward`, `reload`, `network`, `console`, `cookies`, `storage`, `trace`, `metrics`, `device` |
+| `record` | `sources` (screens, app windows, browser tabs), `start` (target `tab`/`browser`/`screen`/`window`/`app`), `stop`, `status`, `cancel` |
 
 ### invoke — every panel, one tool
 
@@ -184,6 +185,34 @@ requests and 200 console entries while the MCP debugger is attached):
   `Performance.getMetrics` numbers.
 - `browser device` with `op set` (width, height, deviceScaleFactor, mobile) emulates
   a phone viewport; `op clear` resets it.
+
+### Recording
+
+`record` captures video without an ffmpeg dependency. Chromium's `MediaRecorder`
+encodes WebM (VP8/VP9) in a hidden recorder window, and chunks are streamed
+straight to disk while recording.
+
+1. `record sources` lists `screens`, app `windows` and open browser `tabs` with
+   their `id`/`name`. Screen and window ids come from Electron's
+   `desktopCapturer`.
+2. `record start` with `target`:
+   - `tab` / `browser` — records a specific browser panel tab through the Chrome
+     DevTools Protocol (`Page.startScreencast`). Pass `tab` = the panel's
+     `webContents` id, or omit it to record the focused browser panel.
+     `browser` is an alias for `tab`.
+   - `screen` — records a monitor. Use `sourceId` or `display` (0 = primary).
+   - `window` / `app` — records one application window. Use `sourceId`, or
+     `name`/`app` to match part of the window title.
+3. `record stop` flushes the encoder and returns the saved file, duration, byte
+   size, frame count and resolution. `record status` reports the running
+   recording; `record cancel` stops and deletes the file.
+
+Options: `fps` (default 15 for tabs, 30 for desktop), `bitrate` (default 4 Mbps),
+`quality` (JPEG quality for tab frames, 10–100), `audio` (system audio for
+screen/window captures where the platform supports it), `width`/`height`,
+`durationMs` (auto-stop), and `output`
+(path relative to the project root, otherwise the OS temp directory). A 30-minute
+safety cap applies. Only one recording can run at a time.
 
 ### Files
 
