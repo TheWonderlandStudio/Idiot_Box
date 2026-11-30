@@ -1086,7 +1086,7 @@ function attachFrameSink(wc, serial, avd) {
             }
             startAdbFramePump(sink);
           }
-        });
+        );
       stream.on("end", () => {
         entry.dead = true;
         stopGrpcStream(avdName);
