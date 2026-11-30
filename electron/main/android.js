@@ -1018,9 +1018,11 @@ function attachFrameSink(wc, serial, avd) {
     startAdbFramePump(sink);
     return sink;
   }
+  startAdbFramePump(sink);
+  return sink;
+}
 
-
-  function stopGrpcStream(avdName) {
+function stopGrpcStream(avdName) {
     const entry = grpcStreams.get(avdName);
     if (!entry) return;
     grpcStreams.delete(avdName);
@@ -1065,28 +1067,23 @@ function attachFrameSink(wc, serial, avd) {
       stream.on("error", (err) => {
         entry.dead = true;
         entry.lastError = err;
-        if (emuGrpc.isAuthError(err)) {
-          const isAuth = emuGrpc.isAuthError(err);
-          if (isAuth) {
-            grpcAuthFailed.add(avdName);
-            broadcast({ op: "frame", phase: "auth", message: `${avdName}: emulator wants gRPC auth — using adb frames instead.`, avd: avdName, at: Date.now() });
-          } else if (!grpcFailLogged.has(avdName)) {
-            // Never fall back to adb silently: a gRPC failure is the difference
-            // between 60 fps and a laggy screencap loop, so surface it once.
-            grpcFailLogged.add(avdName);
-            broadcast({ op: "frame", phase: "error", message: `${avdName}: gRPC stream failed (${String(err?.details || err?.message || err).slice(0, 180)}) — using adb frames instead.`, avd: avdName, at: Date.now() });
-          }
-          stopGrpcStream(avdName);
-          for (const sink of framesForAvd(avdName)) {
-            if (sink.watchdog) { try { clearTimeout(sink.watchdog); } catch { } sink.watchdog = null; }
-            if (!isAuth && scheduleGrpcRetry(sink)) continue;
-            if (!isAuth && !grpcFailLogged.has(avdName)) {
-              grpcFailLogged.add(avdName);
-              broadcast({ op: "frame", phase: "error", message: `${avdName}: gRPC stream failed (${String(err?.details || err?.message || err).slice(0, 180)}) — using adb frames instead.`, avd: avdName, at: Date.now() });
-            }
-            startAdbFramePump(sink);
-          }
-        );
+        const isAuth = emuGrpc.isAuthError(err);
+        if (isAuth) {
+          grpcAuthFailed.add(avdName);
+          broadcast({ op: "frame", phase: "auth", message: `${avdName}: emulator wants gRPC auth — using adb frames instead.`, avd: avdName, at: Date.now() });
+        } else if (!grpcFailLogged.has(avdName)) {
+          // Never fall back to adb silently: a gRPC failure is the difference
+          // between 60 fps and a laggy screencap loop, so surface it once.
+          grpcFailLogged.add(avdName);
+          broadcast({ op: "frame", phase: "error", message: `${avdName}: gRPC stream failed (${String(err?.details || err?.message || err).slice(0, 180)}) — using adb frames instead.`, avd: avdName, at: Date.now() });
+        }
+        stopGrpcStream(avdName);
+        for (const sink of framesForAvd(avdName)) {
+          if (sink.watchdog) { try { clearTimeout(sink.watchdog); } catch { } sink.watchdog = null; }
+          if (!isAuth && scheduleGrpcRetry(sink)) continue;
+          startAdbFramePump(sink);
+        }
+      });
       stream.on("end", () => {
         entry.dead = true;
         stopGrpcStream(avdName);
