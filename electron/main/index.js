@@ -1935,10 +1935,30 @@ ipcMain.handle("fs:findFiles", async (_e, rootPath, query = "", limit = 100) => 
       return gi.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => l.replace(/\/$/, ""));
     } catch { return []; }
   })();
+  const gitignoreWildcardMatch = (value, pattern) => {
+    const parts = String(pattern).split("*");
+    let pos = 0;
+
+    if (parts[0] && !value.startsWith(parts[0])) return false;
+    pos = parts[0] ? parts[0].length : 0;
+
+    for (let i = 1; i < parts.length; i++) {
+      const part = parts[i];
+      if (!part) continue;
+      if (i === parts.length - 1 && !pattern.endsWith("*")) {
+        return value.endsWith(part) && pos <= value.length - part.length;
+      }
+      const matchAt = value.indexOf(part, pos);
+      if (matchAt < 0) return false;
+      pos = matchAt + part.length;
+    }
+
+    return true;
+  };
+
   const isIgnoredByGitignore = (rel) => gitignore.some((pat) => {
     if (pat.includes("*")) {
-      const re = new RegExp("^" + pat.replace(/\./g, "\\.").replace(/\*/g, ".*") + "$");
-      return re.test(rel) || re.test(path.basename(rel));
+      return gitignoreWildcardMatch(rel, pat) || gitignoreWildcardMatch(path.basename(rel), pat);
     }
     return rel === pat || rel.startsWith(pat + "/") || path.basename(rel) === pat;
   });
