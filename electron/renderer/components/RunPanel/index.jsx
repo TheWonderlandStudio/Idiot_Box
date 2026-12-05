@@ -27,7 +27,15 @@ const SHELL_FLAG = isWin ? "/c" : "-c";
 // Double-quote when the path contains spaces / shell chars.
 const q = (s) => {
   const t = String(s ?? "");
-  return /[\s"'&|<>^()!]/.test(t) ? `"${t.replace(/"/g, '\\"')}"` : t;
+  if (/(?:\r|\n)/.test(t)) throw new Error("Invalid run path: newlines are not allowed.");
+  if (isWin) {
+    if (/(?:\r|\n|\")/.test(t)) throw new Error("Invalid Windows run path.");
+    return /[\s&|<>^()!]/.test(t) ? `"${t}"` : t;
+  }
+  if (/[^a-zA-Z0-9_\/.:\-]/.test(t)) {
+    return `'${t.replace(/'/g, () => `'\\''`)}'`;
+  }
+  return t;
 };
 const clsOf = (f) => baseName(f).replace(/\.[^.]+$/, "");
 const dirOf = (f) => {
@@ -1227,12 +1235,13 @@ const RunPanel = () => {
       const runId = `run-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const cmdLine = `\x1b[90m$ ${cmd} ${(args || []).join(" ")}\x1b[0m\r\n`;
       writeTermForRun(runId, cmdLine);
-      runLastCwdRef.current[runId] = cwd || null;
+      runLastCwdRef.current = cwd || null;
       // Keep the file too so runtime errors link to the file on exit in Problems.
       addRun({ runId, label, startedAt: Date.now(), cwd: cwd || null, file: file || null });
       // Open the Output panel + bring its channel to "Run" (otherwise logs stay hidden in App).
       try { window.dispatchEvent(new CustomEvent("add-output-panel", { detail: { channel: "Run" } })); } catch {}
       try { window.dispatchEvent(new CustomEvent("output:switchChannel", { detail: { channel: "Run" } })); } catch {}
+}
       out(`—— ${label} ——`);
       const res = await window.electronAPI?.runStart?.({ runId, cmd, args: args || [], cwd, label });
       if (!res?.ok) {
@@ -2223,4 +2232,4 @@ const RunPanel = () => {
 };
 
 export default RunPanel;
-  
+
