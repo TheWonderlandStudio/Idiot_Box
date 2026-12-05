@@ -4660,15 +4660,30 @@ ipcMain.handle("terminal:chdir", async (event, { tabId, cwd }) => {
     const p = termProcesses.get(termKey(event.sender, tabId));
     if (!p) return { ok: false, error: "no pty" };
     const shell = getShell();
-    const q = String(cwd).replace(/"/g, '\\"');
-    const cmd = /cmd\.exe$/i.test(shell || "") ? `cd /d "${q}"\r` : `cd "${q}"\r`;
+    const pathValue = String(cwd ?? "");
+    const cr = String.fromCharCode(13);
+    const lf = String.fromCharCode(10);
+    if (pathValue.includes(cr) || pathValue.includes(lf)) return { ok: false, error: "Invalid terminal path." };
+    const quote = String.fromCharCode(34);
+    const single = String.fromCharCode(39);
+    let quoted;
+    if (/cmd\.exe$/i.test(shell || "")) {
+      if (pathValue.includes(quote)) return { ok: false, error: "Invalid terminal path." };
+      quoted = quote + pathValue + quote;
+    } else if (/^(?:pwsh|powershell)(?:\.exe)?$/i.test(path.basename(shell || ""))) {
+      quoted = single + pathValue.split(single).join(single + single) + single;
+    } else {
+      const bs = String.fromCharCode(92);
+      const bashEscape = single + bs + single + single;
+      quoted = single + pathValue.split(single).join(bashEscape) + single;
+    }
+    const cmd = /cmd\.exe$/i.test(shell || "") ? "cd /d " + quoted + String.fromCharCode(13) : "cd " + quoted + String.fromCharCode(13);
     p.write(cmd);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
   }
 });
-
 ipcMain.handle("terminal:resize", async (event, { tabId, cols, rows }) => {
   const p = termProcesses.get(termKey(event.sender, tabId));
   if (!p || cols <= 0 || rows <= 0) return { ok: false };
