@@ -1135,9 +1135,13 @@ function stopGrpcStream(avdName) {
   function readAvdKey(avdName, key) {
     try {
       const raw = fs.readFileSync(avdConfigPath(avdName), "utf8");
-      const re = new RegExp("^\\s*" + escapeRegExp(key) + "\\s*=\\s*(.*?)\\s*$", "m");
-      const m = raw.match(re);
-      return m ? m[1] : null;
+      const wanted = String(key || "").trim();
+      if (!wanted) return null;
+      for (const line of raw.split(/\r?\n/)) {
+        const match = line.match(/^\s*([^#;=\s][^=]*?)\s*=\s*(.*?)\s*$/);
+        if (match && match[1].trim() === wanted) return match[2].trim();
+      }
+      return null;
     } catch { return null; }
   }
 
