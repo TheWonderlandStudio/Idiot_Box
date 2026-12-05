@@ -936,7 +936,7 @@ function startGrpcForSink(sink) {
   if (!entry || entry.dead) return false;
   // The stream sends a frame whenever the display changes. If nothing has
   // arrived shortly after connecting (display asleep, stream not warmed
-  // up), ask for one unary screenshot — and only fall back to adb if even
+  // up), ask for one unary screenshot —and only fall back to adb if even
   // that fails. A static screen is not a failure.
   if (sink.watchdog) { try { clearTimeout(sink.watchdog); } catch { } }
   sink.watchdog = setTimeout(async () => {
@@ -995,7 +995,7 @@ function attachFrameSink(wc, serial, avd) {
     if (entry && !entry.dead) {
       // The stream sends a frame whenever the display changes. If nothing has
       // arrived shortly after connecting (display asleep, stream not warmed
-      // up), ask for one unary screenshot — and only fall back to adb if even
+      // up), ask for one unary screenshot —and only fall back to adb if even
       // that fails. A static screen is not a failure.
       sink.watchdog = setTimeout(async () => {
         sink.watchdog = null;
@@ -1129,10 +1129,14 @@ function stopGrpcStream(avdName) {
     return path.join(getAvdDir(), `${avdName}.avd`, "config.ini");
   }
 
+  const escapeRegExp = (value) =>
+    String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
   function readAvdKey(avdName, key) {
     try {
       const raw = fs.readFileSync(avdConfigPath(avdName), "utf8");
-      const m = raw.match(new RegExp("^\\s*" + key.replace(/\./g, "\\.") + "\\s*=\\s*(.*?)\\s*$", "m"));
+      const re = new RegExp("^\\s*" + escapeRegExp(key) + "\\s*=\\s*(.*?)\\s*$", "m");
+      const m = raw.match(re);
       return m ? m[1] : null;
     } catch { return null; }
   }
@@ -1176,9 +1180,11 @@ function stopGrpcStream(avdName) {
       if (!EDITABLE_AVD_KEYS.has(key)) continue;
       const value = String(raw ?? "").trim();
       if (!value || /[\r\n]/.test(value)) continue;
-      const re = new RegExp("^\\s*" + key.replace(/\./g, "\\.") + "\\s*=.*$", "m");
-      if (re.test(text)) text = text.replace(re, `${key} = ${value}`);
-      else text = text.replace(/\s*$/, "") + eol + `${key} = ${value}` + eol;
+      const re = new RegExp("^\\s*" + escapeRegExp(key) + "\\s*=.*$", "m");
+      if (re.test(text)) {
+        const replacement = `${key} = ${value}`;
+        text = text.replace(re, () => replacement);
+      } else text = text.replace(/\s*$/, "") + eol + `${key} = ${value}` + eol;
       changed++;
     }
     if (!changed) throw new Error("Nothing to update.");
@@ -1303,11 +1309,9 @@ function stopGrpcStream(avdName) {
           warnedGpu = true;
           broadcast({
             op: "start", phase: "config", avd: avdName, at: Date.now(),
-            message: `${avdName}: emulator is on SwiftShader (software GPU) — the panel will lag. Install a GPU driver / enable host GPU (-gpu host) and restart.`,
+            message: `${avdName}: emulator is on SwiftShader (software GPU) — the panel will lag. Install a GPU driver / update Windows to improve performance.`,
           });
         }
-        text = text.replace(/\r\n/g, "\n").replace(/\n/g, "\r\n");
-        if (text.length > 32768) text = text.slice(0, 32768) + "\r\n[…truncated]\r\n";
         const { BrowserWindow } = deps();
         for (const win of BrowserWindow.getAllWindows()) {
           try { if (!win.isDestroyed()) win.webContents.send("terminal:data", { tabId: EMULATOR_LOG_TAB, data: text }); } catch { }
