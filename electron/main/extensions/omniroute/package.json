@@ -1,0 +1,76 @@
+{
+  "name": "idiotbox-omniroute",
+  "version": "0.1.0",
+  "description": "OmniRoute AI model routing plugin for Idiot Box IDE - Auto-installs and runs when opencode credits exhausted",
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "omniroute.chat",
+        "title": {
+          "en": "OmniRoute Chat"
+        }
+      },
+      {
+        "command": "omniroute.models",
+        "title": {
+          "en": "List Available Models"
+        }
+      },
+      {
+        "command": "omniroute.start",
+        "title": {
+          "en": "Start OmniRoute Gateway"
+        }
+      },
+      {
+        "command": "omniroute.stop",
+        "title": {
+          "en": "Stop OmniRoute Gateway"
+        }
+      }
+    ],
+    "configuration": {
+      "type": "object",
+      "properties": {
+        "omniroute.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": {
+            "en": "Enable OmniRoute integration"
+          }
+        },
+        "omniroute.baseUrl": {
+          "type": "string",
+          "default": "http://localhost:20128",
+          "description": {
+            "en": "OmniRoute gateway base URL"
+          }
+        },
+        "omniroute.fallbackOnCreditExhausted": {
+          "type": "boolean",
+          "default": true,
+          "description": {
+            "en": "Automatically use OmniRoute when opencode credits are exhausted"
+          }
+        },
+        "omniroute.autoInstall": {
+          "type": "boolean",
+          "default": true,
+          "description": {
+            "en": "Auto-install OmniRoute CLI if not found"
+          }
+        },
+        "omniroute.autoStart": {
+          "type": "boolean",
+          "default": true,
+          "description": {
+            "en": "Auto-start OmniRoute gateway when needed"
+          }
+        }
+      }
+    }
+  },
+  "categories": ["AI"],
+  "keywords": ["omniroute", "ai", "models", "fallback", "credits"]
+}
