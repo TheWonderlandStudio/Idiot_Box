@@ -382,7 +382,13 @@ const TerminalSession = forwardRef(({ tabId, nodeId, config, active, onCwd }, re
   // Shell-aware chdir via main (cmd.exe needs `cd /d` for drive switches).
   // Falls back to a raw `cd` write when the new IPC is unavailable or reports no PTY.
   const chdirTerminal = useCallback((id, dir) => {
-    const raw = () => { try { window.electronAPI.writeToTerminal(id, `cd "${String(dir).replace(/"/g, '\\"')}"\r`); } catch {} };
+    const raw = () => {
+      try {
+        const safeDir = String(dir ?? "");
+        if (/[\r\n"]/.test(safeDir)) return;
+        window.electronAPI.writeToTerminal(id, `cd "${safeDir}"\r`);
+      } catch {}
+    };
     try {
       if (!window.electronAPI.cdTerminal) { raw(); return; }
       Promise.resolve(window.electronAPI.cdTerminal(id, dir)).then((r) => { if (!r || r.ok === false) raw(); }).catch(raw);
