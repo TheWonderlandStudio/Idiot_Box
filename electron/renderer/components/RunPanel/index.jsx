@@ -1241,7 +1241,7 @@ const RunPanel = () => {
       // Open the Output panel + bring its channel to "Run" (otherwise logs stay hidden in App).
       try { window.dispatchEvent(new CustomEvent("add-output-panel", { detail: { channel: "Run" } })); } catch {}
       try { window.dispatchEvent(new CustomEvent("output:switchChannel", { detail: { channel: "Run" } })); } catch {}
-}
+
       out(`—— ${label} ——`);
       const res = await window.electronAPI?.runStart?.({ runId, cmd, args: args || [], cwd, label });
       if (!res?.ok) {
