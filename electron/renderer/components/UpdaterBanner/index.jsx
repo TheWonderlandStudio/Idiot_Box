@@ -30,6 +30,30 @@ const fmtETA = (p) => {
   return `${h}h ${rm}m`;
 };
 
+// GitHub release notes arrive as raw Markdown. The popup is plain text, so
+// strip the syntax that would otherwise show up literally ("## What's new",
+// "**bold**", "- item", [label](url)) and keep only readable content.
+const cleanNotes = (raw) =>
+  String(raw || "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/^\s{0,3}#{1,6}\s+/, "")
+        .replace(/^\s*[-*+]\s+/, "• ")
+        .replace(/^\s*\d+[.)]\s+/, (m) => m.trim())
+        .replace(/^\s*\[[ xX]\]\s+/, "• ")
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/__([^_]+)__/g, "$1")
+        .replace(/`([^`]+)`/g, "$1")
+        .replace(/!?\[([^\]]*)\]\((?:https?:)?\/\/[^)]+\)/g, "$1")
+        .replace(/<\/?[^>]+>/g, "")
+        .replace(/\s+$/, ""),
+    )
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
 // ── Proper Update Cycle ──────────────────────────────────────────────────
 // idle → checking → available → downloading (progress) → downloaded → installing → idle
 //                              ↘ not-available / error → idle
@@ -156,7 +180,7 @@ export default function UpdaterBanner() {
   // ── Center modal for manual checks (available / up-to-date) ────────────
   const manualModalEl = manualModal ? (
     <div onClick={() => setManualModal(null)} style={{ position:"fixed", inset:0, background:"var(--overlay-a58)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:"var(--z-dialog)", animation:"fadeIn 0.18s ease" }}>
-      <div onClick={e=>e.stopPropagation()} style={{ background:"linear-gradient(180deg,var(--updater-dark-row) 0%,var(--bg-vscode) 100%)", border:"1px solid var(--border-strong)", borderRadius:"var(--radius-pill)", padding:"22px 22px var(--space-16)", minWidth:380, maxWidth:460, boxShadow:"0 var(--space-16) 48px var(--overlay-a55), 0 var(--space-1) 0 var(--white-a06) inset", display:"flex", flexDirection:"column", gap:"var(--space-14)" }}>
+      <div onClick={e=>e.stopPropagation()} style={{ background:"linear-gradient(180deg,var(--updater-dark-row) 0%,var(--bg-vscode) 100%)", border:"1px solid var(--border-strong)", borderRadius:"var(--radius-3xl)", padding:"22px 22px var(--space-16)", width:460, maxWidth:"92vw", boxShadow:"0 var(--space-16) 48px var(--overlay-a55), 0 var(--space-1) 0 var(--white-a06) inset", display:"flex", flexDirection:"column", gap:"var(--space-14)" }}>
         {manualModal === "available" ? (
           <>
             <div style={{ display:"flex", alignItems:"center", gap:"var(--space-10)", color:"var(--teal)", fontSize:"var(--fs-15)", fontWeight:"var(--fw-extrabold)", letterSpacing:0.2 }}>
@@ -167,7 +191,7 @@ export default function UpdaterBanner() {
             <div style={{ fontSize:"var(--fs-body-plus)", color:"var(--text-highlight)", lineHeight:"var(--lh-doc)", background:"var(--bg-surface)", border:"1px solid var(--bg-active)", borderRadius:"var(--radius-xl)", padding:"var(--space-10) var(--space-12)" }}>
               <div style={{ display:"flex", gap:"var(--space-8)", alignItems:"center", marginBottom:"var(--space-6)", color:"var(--text-bright)", fontSize:"var(--fs-small)", fontWeight:"var(--fw-bold)", letterSpacing:0.4, textTransform:"uppercase", opacity:0.9 }}><Sparkles size={12} /> Release notes</div>
               <div style={{ maxHeight:110, overflow:"auto", whiteSpace:"pre-wrap", wordBreak:"break-word", color:"var(--text-soft)", fontSize:"var(--fs-body)", lineHeight:"var(--lh-md)" }}>
-                {info?.releaseNotes ? String(info.releaseNotes).slice(0, 900) + (String(info.releaseNotes).length > 900 ? "…" : "") : `A new version is available.\nCurrent: v${currentVersion} → Latest: v${info?.version}\nClick Update & Restart to download and install.`}
+                {info?.releaseNotes ? (() => { const notes = cleanNotes(info.releaseNotes); return notes.slice(0, 900) + (notes.length > 900 ? "…" : ""); })() : `A new version is available.\nCurrent: v${currentVersion} → Latest: v${info?.version}\nClick Update & Restart to download and install.`}
               </div>
               <button onClick={handleViewRelease} style={{ marginTop:"var(--space-8)", display:"inline-flex", alignItems:"center", gap:"var(--space-4)", background:"transparent", border:"none", color:"var(--teal)", fontSize:"var(--fs-small)", cursor:"pointer", padding:0 }}>View on GitHub <ExternalLink size={11} /></button>
             </div>
@@ -178,7 +202,7 @@ export default function UpdaterBanner() {
               <span style={{ display:"inline-flex", alignItems:"center", gap:"var(--space-4)", color:"var(--teal)", fontWeight:"var(--fw-bold)" }}><Download size={12} /> Download</span>
               <span style={{ opacity:0.4 }}>—</span>
               <span style={{ display:"inline-flex", alignItems:"center", gap:"var(--space-4)", opacity:0.6 }}><RefreshCw size={12} /> Restart</span>
-              <span style={{ marginLeft:"auto", fontSize:"var(--fs-tiny)", opacity:0.5 }}>v{currentVersion} → v{info?.version}</span>
+              <span style={{ marginLeft:"auto", fontSize:"var(--fs-tiny)", opacity:0.5, whiteSpace:"nowrap", flexShrink:0 }}>v{currentVersion} → v{info?.version}</span>
             </div>
             <div style={{ display:"flex", gap:"var(--space-8)", justifyContent:"flex-end", marginTop:"var(--space-2)" }}>
               <button onClick={() => setManualModal(null)} style={{ ...btnStyle, background:"var(--bg-active)", border:"1px solid var(--border-strong)" }}>Later</button>
@@ -220,9 +244,7 @@ export default function UpdaterBanner() {
               Downloading update
               <span style={{ fontSize:"var(--fs-small)", fontWeight:"var(--fw-bold)", color:"var(--info-blue)", background:"var(--info-blue-a12)", border:"1px solid var(--info-blue-a22)", padding:"var(--space-1) 7px", borderRadius:"var(--radius-2xl)" }}>v{info?.version || "…"}</span>
             </div>
-            <div style={{ fontSize:"var(--fs-small)", color:"var(--updater-subtle)", marginTop:"var(--space-2)", display:"flex", alignItems:"center", gap:"var(--space-6)" }}>
-              <span>Proper update cycle</span>
-              <span style={{ opacity:0.3 }}>•</span>
+            <div style={{ fontSize:"var(--fs-small)", color:"var(--updater-subtle)", marginTop:"var(--space-2)", display:"flex", alignItems:"center", gap:"var(--space-6)", whiteSpace:"nowrap", overflow:"hidden" }}>
               <span style={{ display:"inline-flex", alignItems:"center", gap:"var(--space-3)" }}><CheckCircle2 size={11} style={{color:"var(--teal)"}} /> Check</span>
               <span style={{ opacity:0.3 }}>→</span>
               <span style={{ display:"inline-flex", alignItems:"center", gap:"var(--space-3)", color:"var(--info-blue)", fontWeight:"var(--fw-bold)" }}><Download size={11} /> Download</span>
@@ -235,6 +257,10 @@ export default function UpdaterBanner() {
 
         {/* Big progress bar */}
         <div style={{ position:"relative", height:12, background:"var(--grad-track)", border:"1px solid var(--updater-track-border)", borderRadius:"var(--radius-xl)", overflow:"hidden", boxShadow:"inset 0 1px 2px var(--overlay-a40)" }}>
+          {/* tick marks — under the fill, so they only read on the empty track */}
+          <div style={{ position:"absolute", inset:0, display:"flex", justifyContent:"space-between", padding:"0 var(--space-1)", pointerEvents:"none" }}>
+            {Array.from({length:10}).map((_,i)=><div key={i} style={{ width:1, background:"var(--white-a06)", height:"100%" }} />)}
+          </div>
           <div style={{
             width:`${pct}%`,
             height:"100%",
@@ -253,18 +279,14 @@ export default function UpdaterBanner() {
               animation:"shimmer 1.2s infinite",
             }} />
           </div>
-          {/* tick marks */}
-          <div style={{ position:"absolute", inset:0, display:"flex", justifyContent:"space-between", padding:"0 var(--space-1)", pointerEvents:"none" }}>
-            {Array.from({length:10}).map((_,i)=><div key={i} style={{ width:1, background:"var(--white-a06)", height:"100%" }} />)}
-          </div>
         </div>
 
         {/* Stats grid */}
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"var(--space-8)" }}>
           <div style={statCardStyle}>
             <div style={statLabelStyle}><Download size={11} /> Transferred</div>
-            <div style={statValueStyle}>{fmtBytes(transferred)} <span style={{ opacity:0.5, fontWeight:"var(--fw-medium)" }}>/</span> {fmtBytes(total)}</div>
-            <div style={statSubStyle}>{pct}% completed</div>
+            <div style={statValueStyle}>{fmtBytes(transferred)}</div>
+            <div style={statSubStyle}>{total ? `of ${fmtBytes(total)}` : "—"} · {pct}%</div>
           </div>
           <div style={statCardStyle}>
             <div style={statLabelStyle}><Zap size={11} /> Speed</div>
@@ -279,9 +301,9 @@ export default function UpdaterBanner() {
         </div>
 
         <div style={{ display:"flex", alignItems:"center", gap:"var(--space-8)", fontSize:"var(--fs-small)", color:"var(--updater-faint)", background:"var(--bg-surface)", border:"var(--space-1) solid var(--bg-active)", borderRadius:"var(--radius-xl)", padding:"var(--space-8) var(--space-10)" }}>
-          <span style={{ width:6, height:6, borderRadius:"var(--radius-round)", background:"var(--teal)", boxShadow:"0 0 6px var(--teal)", animation:"pulse 1.4s infinite" }} />
-          Downloading from GitHub Releases — keep the app open. Will auto-install on restart after {pct}% .
-          <span style={{ marginLeft:"auto", opacity:0.6 }}>{total ? `${fmtBytes(total)} total` : ""}</span>
+          <span style={{ width:6, height:6, borderRadius:"var(--radius-round)", background:"var(--teal)", boxShadow:"0 0 6px var(--teal)", animation:"pulse 1.4s infinite", flexShrink:0 }} />
+          Downloading from GitHub Releases — keep the app open, it installs on restart.
+          <span style={{ marginLeft:"auto", opacity:0.6, whiteSpace:"nowrap", flexShrink:0 }}>{total ? `${fmtBytes(total)} total` : ""}</span>
         </div>
 
         <div style={{ display:"flex", gap:"var(--space-8)", justifyContent:"flex-end" }}>
@@ -490,7 +512,7 @@ const statLabelStyle = {
 
 const statValueStyle = {
   fontSize:"var(--fs-title)", fontWeight:"var(--fw-extrabold)", color:"var(--updater-title)", letterSpacing:0.2,
-  display:"flex", alignItems:"center", gap:"var(--space-4)",
+  display:"flex", alignItems:"center", gap:"var(--space-4)", whiteSpace:"nowrap",
 };
 
 const statSubStyle = {

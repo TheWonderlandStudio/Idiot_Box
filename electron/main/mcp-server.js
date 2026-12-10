@@ -113,11 +113,18 @@ const PORT_SEARCH_RANGE = 20;
 const MAX_OUTPUT = 8000;
 const MAX_STR = 1500;
 const MAX_ARR = 80;
+// A JSON-RPC body is a few KB. Cap it so a broken or hostile client cannot
+// make the main process buffer an unbounded request.
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+// Clients that go away without DELETE would otherwise keep a session (and its
+// tool registrations) forever. Idle sessions are closed after this long.
+const SESSION_IDLE_MS = Math.max(60000, Number(process.env.IDIOT_BOX_MCP_SESSION_TTL_MS) || 30 * 60 * 1000);
 const sessions = new Map();
 let httpServer = null;
 let currentPort = null;
 let discoveryFile = null;
 let deps = null;
+let sessionSweeper = null;
 
 function readPackageVersion() {
   try { return require(path.join(__dirname, "..", "..", "package.json")).version || "0.0.0"; }
@@ -132,18 +139,23 @@ function truncate(text) {
 
 // Recursively shrink payloads: cap long strings and array lengths so a single
 // verbose IPC result cannot blow up the model's context.
-function compact(value, depth) {
+function compact(value, depth, seen) {
   if (depth > 3) return value;
   if (typeof value === "string") {
     return value.length > MAX_STR ? value.slice(0, MAX_STR) + `...[${value.length - MAX_STR} more]` : value;
   }
   if (Array.isArray(value)) {
     const sliced = value.length > MAX_ARR ? value.slice(0, MAX_ARR) : value;
-    return sliced.map((v) => compact(v, depth + 1));
+    return sliced.map((v) => compact(v, depth + 1, seen));
   }
   if (value && typeof value === "object") {
+    // IPC results can hold parent/child links; stop instead of recursing
+    // until the stack overflows.
+    if (seen.has(value)) return "[circular]";
+    seen.add(value);
     const out = {};
-    for (const [k, v] of Object.entries(value)) out[k] = compact(v, depth + 1);
+    for (const [k, v] of Object.entries(value)) out[k] = compact(v, depth + 1, seen);
+    seen.delete(value);
     return out;
   }
   return value;
@@ -153,7 +165,7 @@ function serialize(value) {
   if (value == null) return "";
   if (typeof value === "string") return truncate(value);
   try {
-    return truncate(JSON.stringify(compact(value, 0), (_k, v) => {
+    return truncate(JSON.stringify(compact(value, 0, new WeakSet()), (_k, v) => {
       if (Buffer.isBuffer(v)) return `<Buffer ${v.length} bytes>`;
       if (v && v.type === "Buffer" && Array.isArray(v.data)) return `<Buffer ${v.data.length} bytes>`;
       if (typeof v === "bigint") return String(v);
@@ -164,11 +176,15 @@ function serialize(value) {
   }
 }
 
+const ANSI_OSC = /\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)/g;
+const ANSI_CSI = /\x1B\[[0-9;?]*[ -\/]*[@-~]/g;
+const ANSI_ERASE_LINE = /\r\x1b\[K/g;
+
 function stripAnsi(text) {
   return String(text ?? "")
-    .replace(/\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)/g, "")
-    .replace(/\x1B\[[0-9;?]*[ -\/]*[@-~]/g, "")
-    .replace(/\r\x1b\[K/g, "");
+    .replace(ANSI_OSC, "")
+    .replace(ANSI_CSI, "")
+    .replace(ANSI_ERASE_LINE, "");
 }
 
 function currentProject(explicit) {
@@ -303,7 +319,6 @@ function registerTools(server) {
     annotations: rw,
   }, async (a) => {
     const { action, path: p, parentPath, name, newName, kind, content, permanent, query, rootPath, offset, limit } = a;
-    const root = rootPath ? currentProject(rootPath) : null;
     switch (action) {
       case "list": {
         const entries = await call("fs:readDirAll", p);
@@ -332,9 +347,9 @@ function registerTools(server) {
       case "delete":
         return permanent ? call("fs:delete", { itemPath: p }) : call("fs:trashItem", { itemPath: p });
       case "find": {
-        const hits = await call("fs:findFiles", currentProject(rootPath), query, Number(limit) || 30);
-        const rootPath2 = currentProject(rootPath);
-        return (hits || []).map((h) => h.rel || path.relative(rootPath2, h.path || h));
+        const projectRoot = currentProject(rootPath);
+        const hits = await call("fs:findFiles", projectRoot, query, Number(limit) || 30);
+        return (hits || []).map((h) => h.rel || path.relative(projectRoot, h.path || h));
       }
       case "search": {
         const hits = await call("fs:searchText", currentProject(rootPath), query, Number(limit) || 30);
@@ -624,10 +639,62 @@ function isAllowedOrigin(origin, port) {
 function readRequestBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (c) => chunks.push(c));
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
+    let size = 0;
+    let settled = false;
+    const settle = (fn, value) => { if (!settled) { settled = true; fn(value); } };
+    req.on("data", (c) => {
+      if (settled) return;
+      size += c.length;
+      if (size > MAX_BODY_BYTES) {
+        const err = new Error("request body too large");
+        err.status = 413;
+        settle(reject, err);
+        // Drain the rest without buffering so the 413 response still reaches
+        // the client instead of resetting the socket.
+        req.resume();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on("end", () => settle(resolve, Buffer.concat(chunks)));
+    req.on("error", (err) => settle(reject, err));
   });
+}
+
+function dropSession(id) {
+  const entry = sessions.get(id);
+  if (!entry) return;
+  sessions.delete(id);
+  Promise.resolve()
+    .then(() => entry.transport.close())
+    .catch(() => {})
+    .then(() => { try { entry.server.close(); } catch {} });
+}
+
+// Close sessions whose client stopped talking, so a crashed or killed MCP
+// client cannot hold memory for the whole life of the app.
+function startSessionSweeper() {
+  if (sessionSweeper) return;
+  sessionSweeper = setInterval(() => {
+    const cutoff = Date.now() - SESSION_IDLE_MS;
+    for (const [id, entry] of [...sessions]) {
+      if ((entry.lastUsed || 0) > cutoff) continue;
+      dropSession(id);
+    }
+  }, Math.min(SESSION_IDLE_MS, 60000));
+  if (typeof sessionSweeper.unref === "function") sessionSweeper.unref();
+}
+
+function stopSessionSweeper() {
+  if (!sessionSweeper) return;
+  clearInterval(sessionSweeper);
+  sessionSweeper = null;
+}
+
+function touchSession(id) {
+  const entry = sessions.get(id);
+  if (entry) entry.lastUsed = Date.now();
+  return entry;
 }
 
 async function handleMcpRequest(req, res, port) {
@@ -642,7 +709,15 @@ async function handleMcpRequest(req, res, port) {
   const method = req.method || "GET";
 
   if (method === "POST") {
-    const raw = await readRequestBody(req);
+    let raw;
+    try { raw = await readRequestBody(req); }
+    catch (err) {
+      const tooLarge = err && err.status === 413;
+      sendJson(res, tooLarge ? 413 : 400,
+        { error: String((err && err.message) || err), jsonrpc: "2.0", id: null },
+        tooLarge ? { Connection: "close" } : undefined);
+      return;
+    }
     let parsedBody;
     const ctype = String(req.headers["content-type"] || "");
     if (ctype.includes("application/json") && raw.length) {
@@ -650,7 +725,7 @@ async function handleMcpRequest(req, res, port) {
       catch { sendJson(res, 400, { error: "invalid JSON body", jsonrpc: "2.0", id: null }); return; }
     }
     const sessionId = req.headers["mcp-session-id"];
-    if (sessionId && sessions.has(sessionId)) {
+    if (sessionId && touchSession(sessionId)) {
       const { transport } = sessions.get(sessionId);
       await transport.handleRequest(req, res, parsedBody);
       return;
@@ -664,7 +739,7 @@ async function handleMcpRequest(req, res, port) {
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => crypto.randomUUID(),
       enableJsonResponse: true,
-      onsessioninitialized: (id) => sessions.set(id, { transport, server }),
+      onsessioninitialized: (id) => sessions.set(id, { transport, server, lastUsed: Date.now() }),
       onsessionclosed: (id) => sessions.delete(id),
     });
     transport.onclose = () => {
@@ -679,13 +754,13 @@ async function handleMcpRequest(req, res, port) {
 
   if (method === "GET" || method === "DELETE") {
     const sessionId = req.headers["mcp-session-id"];
-    if (!sessionId || !sessions.has(sessionId)) { sendJson(res, 400, { error: "missing or unknown session id" }); return; }
-    const { transport } = sessions.get(sessionId);
-    await transport.handleRequest(req, res);
+    const entry = sessionId ? touchSession(sessionId) : null;
+    if (!entry) { sendJson(res, 400, { error: "missing or unknown session id" }); return; }
+    await entry.transport.handleRequest(req, res);
     return;
   }
 
-  sendJson(res, 405, { error: "method not allowed" });
+  sendJson(res, 405, { error: "method not allowed" }, { Allow: "GET, POST, DELETE" });
 }
 
 function listenOnPort(server, port) {
@@ -698,14 +773,8 @@ function listenOnPort(server, port) {
   });
 }
 
-async function startMcpServer(options) {
-  if (!McpServer || !StreamableHTTPServerTransport || !z) throw new Error("@modelcontextprotocol/sdk not installed");
-  deps = options;
-
-  const preferred = Number(process.env.IDIOT_BOX_MCP_PORT) || DEFAULT_PORT;
-  let chosen = null;
-
-  httpServer = http.createServer((req, res) => {
+function createHttpServer(preferred) {
+  return http.createServer((req, res) => {
     const port = currentPort || preferred;
     Promise.resolve()
       .then(async () => {
@@ -729,21 +798,40 @@ async function startMcpServer(options) {
         } catch {}
       });
   });
+}
+
+async function startMcpServer(options) {
+  if (!McpServer || !StreamableHTTPServerTransport || !z) throw new Error("@modelcontextprotocol/sdk not installed");
+  if (httpServer) await stopMcpServer();
+  deps = options;
+
+  const preferred = Number(process.env.IDIOT_BOX_MCP_PORT) || DEFAULT_PORT;
+  let chosen = null;
 
   if (Number.isFinite(preferred) && preferred > 0) {
     for (let i = 0; i < PORT_SEARCH_RANGE; i++) {
-      try { await listenOnPort(httpServer, preferred + i); chosen = preferred + i; break; }
-      catch (err) {
+      // A fresh server per attempt: a listener that failed to bind must not be
+      // reused, or the port scan can fail even though the next port is free.
+      const candidate = createHttpServer(preferred);
+      try {
+        await listenOnPort(candidate, preferred + i);
+        httpServer = candidate;
+        chosen = preferred + i;
+        break;
+      } catch (err) {
+        try { candidate.close(); } catch {}
         if (err && err.code === "EADDRINUSE") continue;
         throw err;
       }
     }
   }
   if (!chosen) {
+    httpServer = createHttpServer(preferred);
     await listenOnPort(httpServer, 0);
     chosen = httpServer.address().port;
   }
   currentPort = chosen;
+  startSessionSweeper();
 
   const url = `http://127.0.0.1:${chosen}/mcp`;
   try {
@@ -769,6 +857,7 @@ async function startMcpServer(options) {
 }
 
 async function stopMcpServer() {
+  stopSessionSweeper();
   for (const [, { transport, server }] of [...sessions]) {
     try { await transport.close(); } catch {}
     try { await server.close(); } catch {}

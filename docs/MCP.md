@@ -29,6 +29,9 @@ over IPC, and more.
 
 - `GET http://127.0.0.1:39271/` returns a small JSON info document; the file is removed on a
   graceful quit.
+- Idle sessions are closed after 30 minutes so a client that disconnects without
+  `DELETE` cannot hold memory. Override with `IDIOT_BOX_MCP_SESSION_TTL_MS`.
+- Request bodies are capped at 4 MB and rejected with `413` above that.
 - The server only runs while Idiot Box is running.
 
 ## Client configuration

@@ -8,8 +8,8 @@ import EmulatorDisclaimer from "../shared/EmulatorDisclaimer.jsx";
 
 const s = {
   wrap: { display: "flex", flexDirection: "column", height: "100%", background: "var(--bg-surface)", color: "var(--text-bright)", overflow: "hidden", fontFamily: "var(--font-system)" },
-  header: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "var(--space-6) var(--space-10)", background: "var(--bg-vscode)", borderBottom: "var(--space-1) solid var(--bg-active)", flexShrink: 0, gap: "var(--space-10)" },
-  title: { fontSize: "var(--fs-small)", fontWeight: "var(--fw-bold)", letterSpacing: 0.4, textTransform: "uppercase", color: "var(--text-soft)", display: "flex", alignItems: "center", gap: "var(--space-8)" },
+  header: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", rowGap: "var(--space-6)", padding: "var(--space-6) var(--space-10)", background: "var(--bg-vscode)", borderBottom: "var(--space-1) solid var(--bg-active)", flexShrink: 0, gap: "var(--space-10)" },
+  title: { fontSize: "var(--fs-small)", fontWeight: "var(--fw-bold)", letterSpacing: 0.4, textTransform: "uppercase", color: "var(--text-soft)", display: "flex", alignItems: "center", gap: "var(--space-8)", whiteSpace: "nowrap", flexShrink: 0 },
   badge: { fontSize: "var(--fs-small)", background: "var(--border-light)", color: "var(--text-inverse)", padding: "var(--space-1) var(--space-6)", borderRadius: "var(--radius-pill)", fontWeight: "var(--fw-bold)", minWidth: 18, textAlign: "center" },
   btn: { background: "var(--editor-blue)", border: "1px solid var(--editor-blue)", color: "var(--text-inverse)", borderRadius: "var(--radius-md)", padding: "var(--space-5) var(--space-10)", fontSize: "var(--fs-small-plus)", cursor: "pointer", display: "flex", alignItems: "center", gap: "var(--space-6)" },
   btnGhost: { background: "var(--bg-active)", border: "1px solid var(--border-light)", color: "var(--text-bright)", borderRadius: "var(--radius-md)", padding: "var(--space-5) var(--space-10)", fontSize: "var(--fs-small-plus)", cursor: "pointer", display: "flex", alignItems: "center", gap: "var(--space-6)" },
@@ -293,7 +293,7 @@ const DesktopEmulatorPanel = () => {
             {qemu.found ? `QEMU ${qemu.version || "found"}` : "QEMU missing"}
           </span>
         </div>
-        <div style={{ display: "flex", gap: "var(--space-6)" }}>
+        <div style={{ display: "flex", gap: "var(--space-6)", flexWrap: "wrap", justifyContent: "flex-end", marginLeft: "auto" }}>
           <button style={s.iconBtn} title="Disclaimer" onClick={() => window.dispatchEvent(new CustomEvent("show-emulator-disclaimer", { detail: { key: "idiotbox.disclaimer.desktop" } }))}><Info size={14} /></button>
           <button style={s.iconBtn} title="Open QEMU log" onClick={() => openLog()}><Terminal size={14} /></button>
           <button style={s.iconBtn} title="Open VM storage folder" onClick={() => window.electronAPI?.qemuRevealFolder?.()}><FolderOpen size={14} /></button>

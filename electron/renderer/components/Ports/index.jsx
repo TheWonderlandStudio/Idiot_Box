@@ -7,8 +7,8 @@ import {
 
 const s = {
   wrap: { position: "relative", display: "flex", flexDirection: "column", height: "100%", background: "var(--bg-surface)", color: "var(--text-bright)", overflow: "hidden", fontFamily: "var(--font-system)" },
-  header: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "var(--space-6) var(--space-10)", background: "var(--bg-vscode)", borderBottom: "var(--space-1) solid var(--bg-active)", flexShrink: 0, gap: "var(--space-10)" },
-  title: { fontSize: "var(--fs-small)", fontWeight: "var(--fw-bold)", letterSpacing: 0.4, textTransform: "uppercase", color: "var(--text-soft)", display: "flex", alignItems: "center", gap: "var(--space-8)" },
+  header: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", rowGap: "var(--space-6)", padding: "var(--space-6) var(--space-10)", background: "var(--bg-vscode)", borderBottom: "var(--space-1) solid var(--bg-active)", flexShrink: 0, gap: "var(--space-10)" },
+  title: { fontSize: "var(--fs-small)", fontWeight: "var(--fw-bold)", letterSpacing: 0.4, textTransform: "uppercase", color: "var(--text-soft)", display: "flex", alignItems: "center", gap: "var(--space-8)", whiteSpace: "nowrap", flexShrink: 0 },
   badge: { fontSize: "var(--fs-small)", background: "var(--border-light)", color: "var(--text-inverse)", padding: "var(--space-1) var(--space-6)", borderRadius: "var(--radius-pill)", fontWeight: "var(--fw-bold)", minWidth: 18, textAlign: "center" },
   btnGhost: { background: "var(--bg-active)", border: "1px solid var(--border-light)", color: "var(--text-bright)", borderRadius: "var(--radius-md)", padding: "var(--space-5) var(--space-10)", fontSize: "var(--fs-small)", cursor: "pointer" },
   iconBtn: { background: "var(--bg-active)", border: "1px solid var(--border-light)", color: "var(--text-soft)", cursor: "pointer", padding: "var(--space-4) var(--space-8)", borderRadius: "var(--radius-md)", fontSize: "var(--fs-body)", lineHeight: "var(--lh-flat)" },
@@ -319,7 +319,7 @@ const PortsPanel = () => {
     <div style={s.wrap}>
       <div style={s.header}>
         <div style={s.title}>Ports <span style={s.badge}>{filtered.length}</span></div>
-        <div style={{ display: "flex", gap: "var(--space-8)", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "var(--space-8)", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", minWidth: 0, marginLeft: "auto" }}>
           <button
             onClick={() => setTunOpen((v) => !v)}
             title="Microsoft Dev Tunnels — forward local ports publicly"

@@ -5,6 +5,8 @@ Older releases: see [GitHub Releases](https://github.com/TheWonderlandStudio/Idi
 
 ## [Unreleased]
 
+## [0.1.33] - 2026-12-10
+
 ### Added
 - **MCP recording** - a new `record` tool captures video from a specific browser
   panel tab (through the DevTools Protocol), a whole screen, or a specific
