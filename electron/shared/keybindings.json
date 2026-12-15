@@ -23,6 +23,9 @@
   { "id": "closeProject", "title": "Close Project", "category": "File", "default": "Ctrl+Shift+W", "scope": "global", "native": false, "desc": "Close the current project" },
   { "id": "newWindow", "title": "New Window", "category": "File", "default": "Ctrl+Shift+N", "scope": "global", "native": true, "desc": "Open a new Idiot Box window" },
 
+  { "id": "nextScreen", "title": "Next Screen", "category": "Screens", "default": "Ctrl+Space", "scope": "global", "native": false, "desc": "Switch to the next workspace screen" },
+  { "id": "prevScreen", "title": "Previous Screen", "category": "Screens", "default": "Ctrl+Shift+Space", "scope": "global", "native": false, "desc": "Switch to the previous workspace screen" },
+
   { "id": "undo", "title": "Undo", "category": "Edit", "default": "Ctrl+Z", "scope": "global", "native": true, "desc": "Undo the last change" },
   { "id": "redo", "title": "Redo", "category": "Edit", "default": "Ctrl+Y", "scope": "global", "native": true, "desc": "Redo the last undone change" },
   { "id": "cut", "title": "Cut", "category": "Edit", "default": "Ctrl+X", "scope": "global", "native": true, "desc": "Cut the selection" },

@@ -1,0 +1,219 @@
+/* ── Multi-screen workspace ─────────────────────────────────────────────── */
+
+/* Screen strip — lives in the titlebar (portalled there from App) */
+.screen-bar {
+  position: relative;
+  order: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 42vw;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 2px;
+  background: transparent;
+  border: none;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+.screen-bar__nav,
+.screen-bar__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.screen-bar__nav:hover:not(:disabled),
+.screen-bar__add:hover {
+  background: var(--white-a09);
+  color: var(--text-highlight);
+}
+
+.screen-bar__nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.screen-bar__tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.screen-bar__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.screen-tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  max-width: 140px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  white-space: nowrap;
+}
+
+.screen-tab:hover {
+  background: var(--white-a09);
+  color: var(--text-highlight);
+}
+
+.screen-tab.is-active {
+  background: var(--white-a12);
+  border-color: var(--white-a16);
+  color: var(--text-highlight);
+}
+
+.screen-tab__dot {
+  width: 4px;
+  height: 4px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.screen-tab.is-active .screen-tab__dot {
+  background: var(--accent);
+}
+
+.screen-tab__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.screen-tab__input {
+  width: 78px;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-input);
+  font-size: 11px;
+  font-family: inherit;
+}
+
+.screen-bar__count {
+  padding-left: 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* Right-click menu */
+.screen-menu {
+  position: fixed;
+  z-index: 12000;
+  min-width: 168px;
+  padding: var(--space-4);
+  background: var(--bg-vscode);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 30px var(--overlay);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.screen-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-5) var(--space-8);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-soft);
+  font-size: var(--fs-small);
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.screen-menu button:hover:not(:disabled) {
+  background: var(--bg-hover-strong);
+  color: var(--text-hover);
+}
+
+.screen-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.screen-menu .screen-menu__danger {
+  color: var(--danger);
+}
+
+.screen-menu__sep {
+  height: 1px;
+  margin: var(--space-4) 0;
+  background: var(--border-subtle);
+}
+
+/* Horizontal track — every screen stays mounted, only the transform moves */
+.screens-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.screens-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 280ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+
+.screen-pane {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.app-workspace {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  -webkit-app-region: no-drag;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screens-track {
+    transition: none;
+  }
+}

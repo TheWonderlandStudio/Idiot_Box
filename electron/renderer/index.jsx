@@ -36,6 +36,7 @@ import EditorPanel from "./components/Editor/index.jsx";
 import NotebookPanel from "./components/Notebook/index.jsx";
 import TerminalPanel from "./components/Terminal/index.jsx";
 import BlankPanel, { bumpPanelUsage } from "./components/Blank/index.jsx";
+import ScreenBar from "./components/Screens/index.jsx";
 import ComponentPreview from "./components/ComponentPreview/index.jsx";
 import CommunityPanel from "./components/CommunityPanel/index.jsx";
 import CanvasPanel from "./components/Canvas/index.jsx";
@@ -1248,6 +1249,127 @@ const App = () => {
   const [titlebarHost, setTitlebarHost] = useState(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
+  // ── Multi-screen workspace ─────────────────────────────────────────────
+  // Every screen keeps its own FlexLayout model. All screens stay mounted in
+  // a horizontal track; switching only translates the track (no reload).
+  const screensRef = useRef([]);        // [{ id, name, model, lref }]
+  const activeScreenRef = useRef(null); // id of the visible screen
+  const [screenRev, setScreenRev] = useState(0);
+  const bumpScreens = useCallback(() => setScreenRev((v) => v + 1), []);
+
+  const makeScreen = (name, model, id) => ({
+    id: id || "screen-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name,
+    model,
+    lref: { current: null },
+  });
+
+  const nextScreenName = () => {
+    const used = new Set(screensRef.current.map((s) => s.name));
+    let n = screensRef.current.length + 1;
+    while (used.has(`Screen ${n}`)) n++;
+    return `Screen ${n}`;
+  };
+
+  const buildScreenModel = (json) => Model.fromJson(
+    disableWebviewPopouts(enablePopouts(ensureBorders(sanitizeProjectPanels(JSON.parse(JSON.stringify(json))))))
+  );
+
+  const setActiveScreen = useCallback((id) => {
+    const s = screensRef.current.find((x) => x.id === id);
+    if (!s) return;
+    activeScreenRef.current = s.id;
+    modelRef.current = s.model;
+    bumpScreens();
+    try { setTick((t) => t + 1); } catch {}
+    try { forceLayoutRedraw(s.model); } catch {}
+    scheduleSaveProjectTabs();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cycleScreens = useCallback((dir) => {
+    const list = screensRef.current;
+    if (list.length < 2) return;
+    const idx = list.findIndex((s) => s.id === activeScreenRef.current);
+    const next = list[(idx + dir + list.length) % list.length];
+    if (next) setActiveScreen(next.id);
+  }, [setActiveScreen]);
+
+  const createScreen = useCallback(() => {
+    try {
+      const model = Model.fromJson(projectLayoutRef.current === "blank" ? BLANK_JSON : DEFAULT_JSON);
+      const s = makeScreen(nextScreenName(), model);
+      screensRef.current = [...screensRef.current, s];
+      activeScreenRef.current = s.id;
+      modelRef.current = model;
+      bumpScreens();
+      try { setTick((t) => t + 1); } catch {}
+      scheduleSaveProjectTabs();
+    } catch {}
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const duplicateScreen = useCallback((id) => {
+    try {
+      const src = screensRef.current.find((x) => x.id === (id || activeScreenRef.current));
+      if (!src) return;
+      const model = Model.fromJson(JSON.parse(JSON.stringify(src.model.toJson())));
+      const s = makeScreen(`${src.name} copy`, model);
+      const at = screensRef.current.indexOf(src) + 1;
+      screensRef.current = [...screensRef.current.slice(0, at), s, ...screensRef.current.slice(at)];
+      activeScreenRef.current = s.id;
+      modelRef.current = model;
+      bumpScreens();
+      scheduleSaveProjectTabs();
+    } catch {}
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const renameScreen = useCallback((id, name) => {
+    const s = screensRef.current.find((x) => x.id === id);
+    if (!s || !name) return;
+    s.name = name;
+    bumpScreens();
+    scheduleSaveProjectTabs();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const deleteScreen = useCallback((id) => {
+    const list = screensRef.current;
+    if (list.length <= 1) return;
+    const idx = list.findIndex((x) => x.id === id);
+    if (idx < 0) return;
+    const next = list.filter((x) => x.id !== id);
+    screensRef.current = next;
+    if (activeScreenRef.current === id) {
+      const target = next[Math.min(idx, next.length - 1)];
+      activeScreenRef.current = target.id;
+      modelRef.current = target.model;
+      try { setTick((t) => t + 1); } catch {}
+    }
+    bumpScreens();
+    scheduleSaveProjectTabs();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const moveScreen = useCallback((id, dir) => {
+    const list = [...screensRef.current];
+    const from = list.findIndex((x) => x.id === id);
+    const to = from + dir;
+    if (from < 0 || to < 0 || to >= list.length) return;
+    [list[from], list[to]] = [list[to], list[from]];
+    screensRef.current = list;
+    bumpScreens();
+    scheduleSaveProjectTabs();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleScreenSwitch = useCallback((target) => {
+    if (typeof target === "number") cycleScreens(target);
+    else setActiveScreen(target);
+  }, [cycleScreens, setActiveScreen]);
+
+  // Ctrl+Space / Ctrl+Shift+Space (keybinding commands) switch screens.
+  useEffect(() => {
+    const onCycle = (e) => cycleScreens(e?.detail?.dir === -1 ? -1 : 1);
+    window.addEventListener("screens:cycle", onCycle);
+    return () => window.removeEventListener("screens:cycle", onCycle);
+  }, [cycleScreens]);
+
   // ── Onboarding check — only on first launch (or after data is cleared) ──────
   // It is a full page (components/Onboarding), not a modal. Save/Skip is handled
   // there; here only show/hide + username cache.
@@ -1377,6 +1499,14 @@ const App = () => {
     // Full panel layout (which panels were open, their arrangement) — restored
     // as-is when the project reopens.
     try { payload.panels = m.toJson(); } catch {}
+    // Every screen saves its own layout, plus which one was visible.
+    try {
+      const list = screensRef.current;
+      if (list.length) {
+        payload.screens = list.map((s) => ({ id: s.id, name: s.name, panels: s.model.toJson() }));
+        payload.activeScreen = activeScreenRef.current;
+      }
+    } catch {}
     window.electronAPI.writeProjectTabs(rootPath, payload).catch(() => {});
   };
 
@@ -1740,19 +1870,30 @@ const App = () => {
       // Notify editor panels
       window.dispatchEvent(new CustomEvent("project:opened", { detail: { path: folderPath } }));
       // Saved panel layout → restore as-is; otherwise the default/blank layout.
+      // Multi-screen projects restore every screen's own model.
+      let savedScreens = [];
+      if (savedPanels && Array.isArray(saved?.screens)) {
+        savedScreens = saved.screens.filter((s) => s && s.panels && typeof s.panels === "object" && s.panels.layout);
+      }
+      const restoredList = [];
       let restored = false;
-      if (savedPanels) {
-        try {
-          const json = disableWebviewPopouts(enablePopouts(ensureBorders(sanitizeProjectPanels(JSON.parse(JSON.stringify(savedPanels))))));
-          modelRef.current = Model.fromJson(json);
-          restored = true;
-        } catch {}
+      const addScreen = (name, model, id) => { try { restoredList.push(makeScreen(name, model, id)); } catch {} };
+      if (savedScreens.length) {
+        for (const s of savedScreens) addScreen(s.name || `Screen ${restoredList.length + 1}`, buildScreenModel(s.panels), s.id);
+      } else if (savedPanels) {
+        addScreen("Screen 1", buildScreenModel(savedPanels));
       }
+      if (restoredList.length) restored = true;
       if (!restored) {
-        try {
-          modelRef.current = Model.fromJson(projectLayoutRef.current === "blank" ? BLANK_JSON : DEFAULT_JSON);
-        } catch {}
+        addScreen("Screen 1", Model.fromJson(projectLayoutRef.current === "blank" ? BLANK_JSON : DEFAULT_JSON));
       }
+      screensRef.current = restoredList;
+      const wanted = restored ? saved?.activeScreen : null;
+      activeScreenRef.current = (wanted && restoredList.some((s) => s.id === wanted))
+        ? wanted
+        : (restoredList[0]?.id || null);
+      modelRef.current = (restoredList.find((s) => s.id === activeScreenRef.current) || restoredList[0])?.model || null;
+      bumpScreens();
       try {
         setTick((t) => t + 1);
         try { forceLayoutRedraw(modelRef.current); } catch {}
@@ -1767,6 +1908,9 @@ const App = () => {
       currentProjectRef.current = null;
       projectLayoutRef.current = null;
       transientProjectRef.current = false;
+      screensRef.current = [];
+      activeScreenRef.current = null;
+      try { bumpScreens(); } catch {}
       window.__currentProjectPath = null;
       try { window.__ibxTransientProject = false; } catch {}
       // Clear the main-process project root too. The Hub re-reads it on mount
@@ -3309,12 +3453,42 @@ const App = () => {
   };
   useEffect(() => { ensureNewPanelIfEmpty(); }, [tick, hasProject, showOnboarding]);
 
+  // ── Keep the screen list in step with wholesale model swaps ────────────
+  // Project open, layout reset and presets assign a new model to modelRef —
+  // adopt it into the active screen (or start the first screen).
+  useEffect(() => {
+    const m = modelRef.current;
+    if (!hasProject || !m) return;
+    if (!screensRef.current.length) {
+      const s = makeScreen("Screen 1", m);
+      screensRef.current = [s];
+      activeScreenRef.current = s.id;
+      bumpScreens();
+      return;
+    }
+    const active = screensRef.current.find((s) => s.id === activeScreenRef.current) || screensRef.current[0];
+    if (active && active.model !== m) {
+      active.model = m;
+      activeScreenRef.current = active.id;
+      bumpScreens();
+    }
+  }, [tick, hasProject]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The flex layout API follows the visible screen.
+  useEffect(() => {
+    const s = screensRef.current.find((x) => x.id === activeScreenRef.current);
+    if (s && s.lref?.current) layoutRef.current = s.lref.current;
+  }, [screenRev, tick, hasProject]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Onboarding is a full page — it renders in place of the hub/layout
   if (showOnboarding) {
     return <OnboardingPage onDone={() => setShowOnboarding(false)} />;
   }
 
   if (!readyRef.current) return null;
+
+  const screenList = screensRef.current;
+  const activeIndex = Math.max(0, screenList.findIndex((s) => s.id === activeScreenRef.current));
 
   // ── Guard: veto closing dirty editor/notebook tabs (Save / Don't Save / Cancel)
   // Returning undefined from onAction cancels the close; after the async
@@ -3487,17 +3661,40 @@ const App = () => {
         <>
           <RunStatusButton />
           <LayoutsMenu hasProject={hasProject} getSnapshot={getLayoutSnapshot} onApply={applyLayoutPreset} />
+          <ScreenBar
+            screens={screenList.map(({ id, name }) => ({ id, name }))}
+            activeId={activeScreenRef.current}
+            onSwitch={handleScreenSwitch}
+            onCreate={createScreen}
+            onDuplicate={duplicateScreen}
+            onRename={renameScreen}
+            onDelete={deleteScreen}
+            onMove={moveScreen}
+          />
         </>,
         titlebarHost
       )}
 
-      <div className="app-workspace">
+      <div className="screens-viewport">
+        <div
+          className="screens-track"
+          style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+        >
+        {screenList.map((screen, i) => (
+        <div
+          key={screen.id}
+          className={"screen-pane" + (i === activeIndex ? " is-active" : "")}
+          aria-hidden={i !== activeIndex}
+        >
+        <div className="app-workspace">
         <Layout
-      ref={layoutRef}
-      model={modelRef.current}
+      ref={screen.lref}
+      model={screen.model}
       factory={factory}
       onAction={handleLayoutAction}
       onModelChange={(m, action) => {
+        // Ignore background screens — only the visible model drives UI guards.
+        if (m !== modelRef.current) return;
         // Post-mutation hook — the tab count is correct here (the pre-onAction
         // count is stale). No count needed for SELECT_TAB.
         try {
@@ -3789,6 +3986,10 @@ const App = () => {
         );
       }}
         />
+        </div>
+        </div>
+        ))}
+        </div>
       </div>
 
       <CommandPalette />

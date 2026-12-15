@@ -106,6 +106,12 @@ export const runAppCommand = (id) => {
     case "toggleFullscreen":
       ev("app:fullscreen");
       return true;
+    case "nextScreen":
+      ev("screens:cycle", { dir: 1 });
+      return true;
+    case "prevScreen":
+      ev("screens:cycle", { dir: -1 });
+      return true;
     default:
       return false;
   }
