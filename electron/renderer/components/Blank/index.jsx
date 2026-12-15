@@ -366,6 +366,7 @@ const BlankPanel = ({ nodeId, config }) => {
   const [query, setQuery] = useState("");
   const [usage] = useState(readUsage);
   const searchRef = useRef(null);
+  const gridRef = useRef(null);
 
   // Extension views — live list from the host, shown as an "Extension" group in the picker
   const [extViews, setExtViews] = useState([]);
@@ -410,6 +411,23 @@ const BlankPanel = ({ nodeId, config }) => {
     );
   }, [query, usage, allTypes]);
 
+  // Arrow keys move the focus between cards; Enter/Space opens the panel.
+  const handleGridKeyDown = (e) => {
+    const keys = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"];
+    if (!keys.includes(e.key) || !gridRef.current) return;
+    const cards = [...gridRef.current.querySelectorAll(".bp-card")];
+    const from = cards.indexOf(document.activeElement);
+    if (from === -1) return;
+    const cols = getComputedStyle(gridRef.current).gridTemplateColumns.split(" ").length || 1;
+    const step =
+      e.key === "ArrowRight" ? 1
+      : e.key === "ArrowLeft" ? -1
+      : e.key === "ArrowDown" ? cols
+      : -cols;
+    const next = cards[from + step];
+    if (next) { e.preventDefault(); next.focus(); }
+  };
+
   const handleSelect = (panelItem) => {
     bumpPanelUsage(panelItem.component);
     const m = window.__flexModel?.current;
@@ -445,16 +463,10 @@ const BlankPanel = ({ nodeId, config }) => {
 
   return (
     <div className="bp-root">
+      <div className="bp-glow" aria-hidden="true" />
       <div className="bp-inner">
-        <div className="bp-title">
-          New Panel
-        </div>
-        <div className="bp-sub">
-          Select a tool or view to open in this panel
-        </div>
-
         <div className="bp-search">
-          <Search size={14} className="bp-search__ico" />
+          <Search size={15} className="bp-search__ico" />
           <input
             ref={searchRef}
             className="bp-search__input"
@@ -467,11 +479,15 @@ const BlankPanel = ({ nodeId, config }) => {
                 if (query) setQuery("");
                 else searchRef.current?.blur();
               }
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                gridRef.current?.querySelector(".bp-card")?.focus();
+              }
             }}
             spellCheck={false}
             aria-label="Search panels"
           />
-          {query && (
+          {query ? (
             <button
               className="bp-search__clear"
               title="Clear search (Esc)"
@@ -479,31 +495,38 @@ const BlankPanel = ({ nodeId, config }) => {
             >
               <X size={13} />
             </button>
+          ) : (
+            <span className="bp-search__hint" aria-hidden="true">Esc</span>
           )}
         </div>
 
         {filtered.length === 0 ? (
           <div className="bp-empty">
-            No panels match "{query.trim()}"
+            <div className="bp-empty__title">No panels match “{query.trim()}”</div>
+            <div className="bp-empty__hint">Try another word, or clear the search.</div>
           </div>
         ) : (
-        <div className="bp-grid">
+        <>
+        <div className="bp-count">
+          {filtered.length} {filtered.length === 1 ? "panel" : "panels"}
+        </div>
+        <div className="bp-grid" ref={gridRef} onKeyDown={handleGridKeyDown}>
           {filtered.map((panel) => (
             <button
               key={panel.id}
               className="bp-card"
+              style={{ "--bp-accent": panel.accent }}
               onClick={() => handleSelect(panel)}
             >
-              <div className="bp-icon" style={{ color: panel.accent }}>{panel.icon}</div>
-              <div className="bp-name">
-                {panel.name}
-              </div>
-              <div className="bp-desc">
-                {panel.description}
-              </div>
+              <span className="bp-icon">{panel.icon}</span>
+              <span className="bp-card__body">
+                <span className="bp-name">{panel.name}</span>
+                <span className="bp-desc">{panel.description}</span>
+              </span>
             </button>
           ))}
         </div>
+        </>
         )}
       </div>
     </div>
