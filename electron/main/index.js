@@ -2935,6 +2935,58 @@ ipcMain.handle("layoutPresets:delete", async (_e, id) => {
     return layoutPresetsCache;
   } catch { return loadLayoutPresets(); }
 });
+ipcMain.handle("layoutPresets:export", async (e, opts) => {
+  try {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const panels = opts?.panels;
+    if (!panels || typeof panels !== "object" || !panels.layout) return { ok: false, error: "Nothing to export" };
+    const name = String(opts?.name || "layout").trim().slice(0, 60) || "layout";
+    const safe = name.replace(/[\\/:*?"<>|]+/g, "-");
+    const r = await dialog.showSaveDialog(win, {
+      title: "Export layout",
+      defaultPath: path.join(app.getPath("documents"), safe + ".idiotbox-layout.json"),
+      filters: [{ name: "Idiot Box layout", extensions: ["json"] }],
+    });
+    if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+    const payload = { app: "idiotbox-layout", version: 1, name, layout: opts?.layout === "blank" ? "blank" : null, panels };
+    fs.writeFileSync(r.filePath, JSON.stringify(payload, null, 2));
+    return { ok: true, filePath: r.filePath };
+  } catch (err) { return { ok: false, error: "Could not write the layout file" }; }
+});
+ipcMain.handle("layoutPresets:import", async (e) => {
+  try {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const r = await dialog.showOpenDialog(win, {
+      title: "Import layout",
+      properties: ["openFile"],
+      filters: [{ name: "Idiot Box layout", extensions: ["json"] }],
+    });
+    if (r.canceled || !r.filePaths?.length) return { ok: false, canceled: true, list: loadLayoutPresets() };
+    const raw = JSON.parse(fs.readFileSync(r.filePaths[0], "utf8"));
+    const entries = Array.isArray(raw) ? raw : Array.isArray(raw?.layouts) ? raw.layouts : [raw];
+    const list = loadLayoutPresets();
+    let added = 0;
+    for (const it of entries) {
+      const panels = it?.panels;
+      if (!panels || typeof panels !== "object" || !panels.layout) continue;
+      const base = String(it.name || path.basename(r.filePaths[0]).replace(/\.idiotbox-layout\.json$|\.json$/i, "")).trim().slice(0, 60) || "Imported layout";
+      list.unshift({
+        id: "lp_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        name: base,
+        layout: it.layout === "blank" ? "blank" : null,
+        savedAt: Date.now(),
+        panels,
+      });
+      added++;
+    }
+    if (added) {
+      if (list.length > 50) list.length = 50;
+      layoutPresetsCache = list;
+      saveLayoutPresets();
+    }
+    return { ok: added > 0, added, list: loadLayoutPresets(), error: added ? undefined : "No valid layout found in the file" };
+  } catch { return { ok: false, list: loadLayoutPresets(), error: "Could not read the layout file" }; }
+});
 
 // ─── Pin config ────────────────────────────────────────────────────────────────
 ipcMain.handle("fs:readPinConfig", async (_e, rootPath) => {
@@ -4279,7 +4331,7 @@ ipcMain.handle("browser:tabContextMenu", (event) => {
 });
 
 // ─── FlexLayout tab context menu ────────────────────────────────────────────
-ipcMain.handle("tab:contextMenu", (event, { canClose = true, canDuplicate = false, isBrowser = false, canRefresh = false, canPopout = false, canFloat = false, inBorder = false, filePath = null, canCopyRelativePath = false } = {}) => {
+ipcMain.handle("tab:contextMenu", (event, { canClose = true, canDuplicate = false, isBrowser = false, canRefresh = false, canPopout = false, canFloat = false, inBorder = false, filePath = null, canCopyRelativePath = false, screens = [] } = {}) => {
   return new Promise((resolve) => {
     const act = (action) => resolve({ action });
     const sep = { type: "separator" };
@@ -4300,7 +4352,6 @@ ipcMain.handle("tab:contextMenu", (event, { canClose = true, canDuplicate = fals
       items.push({ label: "Move to Border", submenu: [
         { label: "Left", click: () => act("moveBorder:left") },
         { label: "Right", click: () => act("moveBorder:right") },
-        { label: "Top", click: () => act("moveBorder:top") },
         { label: "Bottom", click: () => act("moveBorder:bottom") },
       ]});
     }
@@ -4308,6 +4359,18 @@ ipcMain.handle("tab:contextMenu", (event, { canClose = true, canDuplicate = fals
       items.push(sep);
       items.push({ label: "Refresh", click: () => act("refresh") });
       if (isBrowser) items.push({ label: "Settings", click: () => act("settings") });
+    }
+    // Move this panel to another screen (submenu lists the other screens).
+    const otherScreens = (Array.isArray(screens) ? screens : []).filter((s) => s?.id);
+    if (otherScreens.length > 1) {
+      items.push(sep);
+      items.push({
+        label: "Move to Screen",
+        submenu: otherScreens.map((s) => ({
+          label: s.name || "Screen",
+          click: () => act("moveScreen:" + s.id),
+        })),
+      });
     }
     if (filePath) {
       items.push(sep);

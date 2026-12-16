@@ -409,6 +409,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   layoutList:   ()                  => ipcRenderer.invoke("layoutPresets:list"),
   layoutSave:   (name, panels, layout) => ipcRenderer.invoke("layoutPresets:save", { name, panels, layout }),
   layoutDelete: (id)                => ipcRenderer.invoke("layoutPresets:delete", id),
+  layoutExport: (name, panels, layout) => ipcRenderer.invoke("layoutPresets:export", { name, panels, layout }),
+  layoutImport: ()                  => ipcRenderer.invoke("layoutPresets:import"),
 
   // ── Hub chat → Pollinations free AI (no key) ──────────────────────────────
   aiChat: (messages) => ipcRenderer.invoke("ai:chat", { messages }),

@@ -410,6 +410,27 @@ body,
 }
 .tb-layouts-savebtn:disabled { opacity: 0.45; cursor: default; }
 .tb-layouts-savebtn:not(:disabled):hover { filter: brightness(1.12); }
+.tb-layouts-io { display: flex; gap: 6px; }
+.tb-layouts-iobtn {
+  flex: 1;
+  height: 26px;
+  padding: 0 10px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.tb-layouts-iobtn:disabled { opacity: 0.45; cursor: default; }
+.tb-layouts-iobtn:not(:disabled):hover { background: var(--bg-hover-strong); }
+.tb-layouts-msg {
+  font-size: 11px;
+  color: var(--text-secondary);
+  padding: 0 4px;
+}
 .tb-layouts-list {
   max-height: 268px;
   overflow-y: auto;
@@ -490,6 +511,23 @@ body,
 }
 .tb-layouts-row:hover .tb-layouts-del { opacity: 1; }
 .tb-layouts-del:hover { background: var(--bg-hover-strong); color: var(--text-primary); }
+.tb-layouts-exp {
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--border-input);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.tb-layouts-exp:disabled { opacity: 0.45; cursor: default; }
+.tb-layouts-exp:not(:disabled):hover { background: var(--bg-hover-strong); color: var(--text-primary); }
 /* Window controls go last (order 3); the Run button's auto margin pulls the
    right cluster over — otherwise CET's margin-left:auto leaves it on the left.
    (macOS controls sit on the left — override on right-side platforms only.) */

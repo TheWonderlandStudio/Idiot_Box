@@ -66,16 +66,19 @@ import {
   normalizeKeyForCompare, runAppCommand,
 } from "./appCommands.js";
 
-// Edge borders (left / right / top / bottom) — empty + auto-hidden until
-// a tab is dragged to a window edge. Drag-to-edge docking needs them present.
-const defaultBorders = () => (["left", "right", "top", "bottom"].map((location) => ({
+// Edge borders (left / right / bottom) — empty + auto-hidden until a tab is
+// dragged to a window edge. Drag-to-edge docking needs them present.
+// The top border is removed on purpose: the app does not support it.
+const defaultBorders = () => (["left", "right", "bottom"].map((location) => ({
   type: "border", location, size: 240, selected: -1, show: true, enableAutoHide: true,
 })));
 // Old saved layouts predate borders — inject any missing ones (idempotent).
+// Also drops any saved top border so old layouts cannot bring it back.
 const ensureBorders = (json) => {
   try {
     if (!json || typeof json !== "object") return json;
     if (!Array.isArray(json.borders)) json.borders = [];
+    json.borders = json.borders.filter((b) => String(b?.location || "").toLowerCase() !== "top");
     const have = new Set(json.borders.map((b) => b && b.location));
     defaultBorders().forEach((b) => { if (!have.has(b.location)) json.borders.push(b); });
   } catch {}
@@ -661,6 +664,7 @@ const LayoutsMenu = ({ hasProject, getSnapshot, onApply }) => {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [appliedId, setAppliedId] = useState(null);
+  const [notice, setNotice] = useState(null);
   const btnRef = useRef(null);
   const menuRef = useRef(null);
 
@@ -725,6 +729,30 @@ const LayoutsMenu = ({ hasProject, getSnapshot, onApply }) => {
     } catch {}
   };
 
+  const exportLayout = async (e, p) => {
+    e.stopPropagation();
+    if (busy || !p) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await window.electronAPI.layoutExport(p.name || "layout", p.panels, p.layout);
+      if (res?.ok) setNotice(`"${p.name}" exported.`);
+      else if (!res?.canceled) setNotice(res?.error || "Export failed.");
+    } catch { setNotice("Export failed."); } finally { setBusy(false); }
+  };
+
+  const importFile = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await window.electronAPI.layoutImport();
+      if (Array.isArray(res?.list)) setItems(res.list);
+      if (res?.ok) setNotice(res.added === 1 ? "Layout imported." : `${res.added} layouts imported.`);
+      else if (!res?.canceled) setNotice(res?.error || "Import failed.");
+    } catch { setNotice("Import failed."); } finally { setBusy(false); }
+  };
+
   const btn = (
     <button ref={btnRef} className="tb-workspaces" onClick={() => setOpen((o) => !o)} title="Panel layouts" aria-label="Layouts">
       <span>Layouts</span>
@@ -752,6 +780,7 @@ const LayoutsMenu = ({ hasProject, getSnapshot, onApply }) => {
       {builtin
         ? <span className="tb-layouts-badge">default</span>
         : <span className="tb-layouts-when">{layoutWhen(p.savedAt)}</span>}
+      <button className="tb-layouts-exp" onClick={(e) => exportLayout(e, p)} disabled={busy} title="Export this layout to a file">Export</button>
       {!builtin && (
         <button className="tb-layouts-del" onClick={(e) => remove(e, p.id)} title="Delete layout">×</button>
       )}
@@ -777,6 +806,10 @@ const LayoutsMenu = ({ hasProject, getSnapshot, onApply }) => {
               Save
             </button>
           </div>
+          <div className="tb-layouts-io">
+            <button className="tb-layouts-iobtn" onClick={importFile} disabled={busy} title="Add layouts from a file">Import layout</button>
+          </div>
+          {notice && <div className="tb-layouts-msg">{notice}</div>}
           <div className="tb-layouts-list">
             <div className="tb-layouts-group">Default layouts</div>
             {BUILTIN_LAYOUTS.map((p) => rowFor(p, true))}
@@ -1363,12 +1396,204 @@ const App = () => {
     else setActiveScreen(target);
   }, [cycleScreens, setActiveScreen]);
 
+  // ── Move a panel to another screen ────────────────────────────────────
+  // The tab is removed from its source model and added as a fresh tab in the
+  // target model (FlexLayout nodes cannot live in two models). Only the tab
+  // JSON (type/component/name/config) travels, so the panel remounts on the
+  // target screen with the same file/browser picks. Moving the last tab out
+  // leaves an empty screen — ensureNewPanelIfEmpty() refills it once seen.
+  const moveTabToScreen = useCallback((tabId, targetScreenId, srcModelHint) => {
+    try {
+      const srcModel = srcModelHint || modelRef.current;
+      if (!srcModel) return false;
+      const node = srcModel.getNodeById(tabId);
+      if (!node || node.getType?.() !== "tab") return false;
+      const json = node.toJson?.();
+      if (!json || json.type !== "tab") return false;
+      const target = screensRef.current.find((s) => s.id === targetScreenId);
+      if (!target || target.model === srcModel) return false;
+      // Target tabset: same editor tabset when it exists there, else first.
+      const tm = target.model;
+      let ts = null;
+      try { ts = findEditorTabset(tm.getRoot()); } catch {}
+      if (!ts) { try { ts = tm.getFirstTabSet?.() || findAnyTabset(tm.getRoot()); } catch {} }
+      if (!ts) return false;
+      delete json.id; // fresh id in the target model (ids are per-model)
+      // Popout-only state must not travel: a popped-out tab's JSON can break
+      // the target, and webview tabs must never pop out (same veto as usual).
+      delete json.popout;
+      delete json.enablePopout;
+      if (isWebviewTabJson(json)) json.enablePopout = false;
+      tm.doAction(Actions.addNode(json, ts.getId(), DockLocation.CENTER, -1, true));
+      try { forceLayoutRedraw(tm); } catch {}
+      // Remove from source AFTER the target holds it. Direct model call —
+      // bypasses the dirty-editor close guard (moving is not closing) and
+      // the closed-editor history listener (the tab still exists).
+      srcModel.doAction(Actions.deleteTab(tabId));
+      ensureNewPanelIfEmpty();
+      scheduleSaveProjectTabs();
+      return true;
+    } catch { return false; }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Ctrl+Space / Ctrl+Shift+Space (keybinding commands) switch screens.
   useEffect(() => {
     const onCycle = (e) => cycleScreens(e?.detail?.dir === -1 ? -1 : 1);
     window.addEventListener("screens:cycle", onCycle);
     return () => window.removeEventListener("screens:cycle", onCycle);
   }, [cycleScreens]);
+
+  // ── Drag any panel to another screen ──────────────────────────────────
+  // Hold a FlexLayout tab and drag it to another screen: hover over a screen
+  // tab in the titlebar (or reach the left/right edge) and that screen switches
+  // at once. Release the mouse to drop the panel into the visible screen.
+  // FlexLayout tab drags are HTML5 drag events; a capture-phase dragstart
+  // listener records which tab is being held, without touching their drag.
+  // While a tab is held, body gets .ibx-tab-drag: webviews/iframes ignore the
+  // pointer, so their drag events reach the window (a <webview> otherwise
+  // swallows dragover/drop, and a drop on it would never move the panel).
+  const [edgeDir, setEdgeDir] = useState(null);
+  const dragTabRef = useRef(null);        // { tabId, screenId, model } while a tab is held
+  const edgeArmedRef = useRef(true);      // false after an edge switch until mouse leaves the edge
+  const clearDragState = useCallback(() => {
+    dragTabRef.current = null;
+    edgeArmedRef.current = true;
+    try { document.body.classList.remove("ibx-tab-drag"); } catch {}
+    setEdgeDir(null);
+  }, []);
+
+  useEffect(() => {
+    const domTabId = (el) => {
+      try {
+        const host = el?.closest?.("[id^='flexlayout-tabbutton-']");
+        if (!host) return null;
+        const id = host.id.replace(/^flexlayout-tabbutton-/, "");
+        return id ? id.replace(/_/g, " ") : null;
+      } catch { return null; }
+    };
+    // Space-safe lookup across EVERY screen model: FlexLayout domId() turns
+    // spaces in a node id into "_", and plain ids ("file1") pass through.
+    // The dragged tab's own model may not be modelRef's model (a background
+    // screen still renders its tabs, and modelRef follows the ACTIVE
+    // screen), so walk all screens and keep the node + its model.
+    const findDragNode = (tabId) => {
+      if (!tabId) return null;
+      const norm = (id) => String(id).replace(/\s/g, "_");
+      const models = [];
+      try { if (modelRef.current) models.push(modelRef.current); } catch {}
+      for (const s of screensRef.current) {
+        try { if (s?.model && !models.includes(s.model)) models.push(s.model); } catch {}
+      }
+      for (const m of models) {
+        try {
+          const direct = m.getNodeById?.(tabId);
+          if (direct) return { node: direct, model: m };
+        } catch {}
+        try {
+          let found = null;
+          const walk = (node) => {
+            if (found || !node) return;
+            try {
+              const nid = node.getId?.();
+              if (nid && norm(nid) === tabId) { found = node; return; }
+            } catch {}
+            try { (node.getChildren?.() || []).forEach(walk); } catch {}
+          };
+          walk(m.getRoot?.());
+          if (found) return { node: found, model: m };
+        } catch {}
+      }
+      return null;
+    };
+    const EDGE_PX = 28;      // zone at the screen edge that switches screens
+    const onDragStart = (e) => {
+      try {
+        const tabId = domTabId(e.target);
+        if (!tabId) return;
+        const hit = findDragNode(tabId);
+        if (!hit || hit.node.getType?.() !== "tab") return;
+        edgeArmedRef.current = true;
+        dragTabRef.current = { tabId: hit.node.getId(), screenId: activeScreenRef.current, model: hit.model };
+        try { document.body.classList.add("ibx-tab-drag"); } catch {}
+      } catch {}
+    };
+    const screenAt = (x, y) => {
+      try {
+        const el = document.elementFromPoint(x, y)?.closest?.("[data-screen-id]");
+        return el ? el.getAttribute("data-screen-id") : null;
+      } catch { return null; }
+    };
+    const edgeAt = (x) => {
+      if (x >= window.innerWidth - EDGE_PX) return "next";
+      if (x <= EDGE_PX) return "prev";
+      return null;
+    };
+    const onDragOver = (e) => {
+      const drag = dragTabRef.current;
+      if (!drag) return;
+      const x = e.clientX, y = e.clientY;
+      const activeId = activeScreenRef.current;
+      // Hovering another screen tab in the titlebar switches at once.
+      const hoverSid = screenAt(x, y);
+      if (hoverSid && hoverSid !== activeId) {
+        edgeArmedRef.current = true;
+        setEdgeDir(null);
+        setActiveScreen(hoverSid);
+        try { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } catch {}
+        return;
+      }
+      // Reaching the left/right edge switches at once; the edge stays disarmed
+      // until the mouse moves away, so it does not keep cycling.
+      const dirName = edgeAt(x);
+      if (!dirName) {
+        edgeArmedRef.current = true;
+        setEdgeDir(null);
+      } else {
+        setEdgeDir(dirName);
+        if (screensRef.current.length >= 2 && edgeArmedRef.current) {
+          edgeArmedRef.current = false;
+          cycleScreens(dirName === "next" ? 1 : -1);
+        }
+      }
+      // Now that another screen is visible, FlexLayout's own drop handler on
+      // it must not run: the held tab lives in the source screen's model.
+      // Prevent it and let the capture-phase drop handler move the tab.
+      const active = screensRef.current.find((s) => s.id === activeScreenRef.current);
+      if (active && drag.model !== active.model) {
+        try { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } catch {}
+        e.stopPropagation();
+      }
+    };
+    const onDrop = (e) => {
+      try {
+        const drag = dragTabRef.current;
+        if (!drag) return;
+        const activeId = activeScreenRef.current;
+        const sid = screenAt(e.clientX, e.clientY);
+        const targetId = sid && sid !== activeId ? sid : activeId;
+        const target = screensRef.current.find((s) => s.id === targetId);
+        if (!target) { clearDragState(); return; }
+        // Same screen → let FlexLayout place the tab (reorder / dock).
+        if (target.model === drag.model) return;
+        try { e.preventDefault(); e.stopPropagation(); } catch {}
+        moveTabToScreen(drag.tabId, targetId, drag.model);
+        setActiveScreen(targetId);
+        showLayoutToast("Panel moved to another screen.");
+      } catch {} finally { clearDragState(); }
+    };
+    const onDragEnd = () => clearDragState();
+    const events = [
+      ["dragstart", onDragStart, true],
+      ["dragover", onDragOver, true],
+      ["drop", onDrop, true],
+      ["dragend", onDragEnd, true],
+    ];
+    events.forEach(([t, fn, cap]) => window.addEventListener(t, fn, cap));
+    return () => {
+      events.forEach(([t, fn, cap]) => window.removeEventListener(t, fn, cap));
+      try { document.body.classList.remove("ibx-tab-drag"); } catch {}
+    };
+  }, [cycleScreens, moveTabToScreen, clearDragState, setActiveScreen]);
 
   // ── Onboarding check — only on first launch (or after data is cleared) ──────
   // It is a full page (components/Onboarding), not a modal. Save/Skip is handled
@@ -3664,6 +3889,7 @@ const App = () => {
           <ScreenBar
             screens={screenList.map(({ id, name }) => ({ id, name }))}
             activeId={activeScreenRef.current}
+
             onSwitch={handleScreenSwitch}
             onCreate={createScreen}
             onDuplicate={duplicateScreen}
@@ -3675,6 +3901,7 @@ const App = () => {
         titlebarHost
       )}
 
+      {edgeDir && <div className="screen-edge-cue" data-dir={edgeDir} />}
       <div className="screens-viewport">
         <div
           className="screens-track"
@@ -3867,12 +4094,17 @@ const App = () => {
               inBorder: node.getParent?.()?.getType?.() === "border",
               filePath,
               canCopyRelativePath: !!relativeProjectPath(filePath, currentProjectRef.current),
+              screens: screensRef.current.map((s) => ({ id: s.id, name: s.name })),
             });
             if (result?.action === "refresh") {
               const evt = isOpenPencil ? "openpencil:refresh" : "browser:refresh";
               window.dispatchEvent(new CustomEvent(evt, { detail: { nodeId: tabId } }));
             }
             else if (result?.action === "settings") window.dispatchEvent(new CustomEvent("browser:openSettings"));
+            else if (typeof result?.action === "string" && result.action.startsWith("moveScreen:")) {
+              const targetId = result.action.slice("moveScreen:".length);
+              if (moveTabToScreen(tabId, targetId)) showLayoutToast("Panel moved to another screen.");
+            }
             else if (result?.action) await runTabAction(result.action);
           } catch {}
         };

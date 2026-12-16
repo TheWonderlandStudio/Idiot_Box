@@ -10,6 +10,7 @@ import "./screens.css";
 const ScreenBar = ({
   screens = [],
   activeId = null,
+  dropTargetId = null,
   onSwitch,
   onCreate,
   onDuplicate,
@@ -77,11 +78,12 @@ const ScreenBar = ({
           return (
             <div
               key={screen.id}
+              data-screen-id={screen.id}
               role="tab"
               aria-selected={active}
               tabIndex={active ? 0 : -1}
-              className={"screen-tab" + (active ? " is-active" : "")}
-              title={`${screen.name} — screen ${i + 1} of ${screens.length}`}
+              className={"screen-tab" + (active ? " is-active" : "") + (dropTargetId === screen.id && !active ? " is-drop-target" : "")}
+              title={active ? `${screen.name} — screen ${i + 1} of ${screens.length}` : `${screen.name} — screen ${i + 1} of ${screens.length} · drop a tab here to move it`}
               onClick={() => onSwitch?.(screen.id)}
               onDoubleClick={() => startRename(screen)}
               onContextMenu={(e) => {
@@ -127,7 +129,8 @@ const ScreenBar = ({
 
       <button
         type="button"
-        className="screen-bar__add"
+        className={"screen-bar__add" + (dropTargetId === "__new__" ? " is-drop-target" : "")}
+        data-screen-drop="new"
         title="New screen"
         aria-label="New screen"
         onClick={() => onCreate?.()}
