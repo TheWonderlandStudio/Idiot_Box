@@ -1,292 +1,420 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { Actions } from "flexlayout-react";
 import { Search, X } from "lucide-react";
-import { OutputIcon } from "../Output/index.jsx";
 import "./blank.css";
 
-// ── Panel icons (line-art: the panel accent comes from currentColor;
-// fixed brand fills (project/ports) are literals — artwork) ──────
-const I = {
-  canvas: (
-    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" strokeWidth="2" aria-hidden="true">
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M9.5 5.5h29c2.216 0 4 1.784 4 4v29c0 2.216-1.784 4-4 4h-29c-2.216 0-4-1.784-4-4v-29c0-2.216 1.784-4 4-4" />
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M28.512 32.887a3.1 3.1 0 0 1-1.553-.418 3.1 3.1 0 0 1-1.139-1.135" />
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="m42.329 15.67-3.103 5.373C37.82 23.48 36 25.687 34.012 27.675l-8.64 8.64c-.259.259-1.045-.195-.95-.549l3.162-11.801c.728-2.717 1.73-5.397 3.136-7.833l6.04-10.46" />
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="m42.174 8.546-4.93 8.539c-.416.72-1.33.964-2.05.549l-.207-.12a1.497 1.497 0 0 1-.55-2.05l5.475-9.482M5.873 12.603c6.006-1.33 15.533.682 15.751 6.888.185 5.237-9.363 7.232-9.616 11.586-.25 4.295 5.798 5.94 12.498 5.123" />
-    </svg>
-  ),
-  terminal: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <g fill="none" stroke="currentColor" strokeLinecap="round">
-        <path strokeLinejoin="round" d="M10 19h10.5" />
-        <path d="M6.605 17.25V19m0-13.75V7" />
-        <path strokeLinejoin="round" d="M9.686 8.923c-.2-.885-1.343-1.871-3.015-1.871-1.671 0-2.957 1.086-2.957 2.457 0 3.114 6.2 1.514 6.2 5.129 0 1.306-1.571 2.414-3.243 2.414-1.67 0-2.828-1.029-3.171-2.129" />
-      </g>
-    </svg>
-  ),
+// ── App icons (full-colour artwork for the App Drawer) ─────────────────────
+const A = {
   browser: (
-    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" strokeWidth="2" aria-hidden="true">
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M5.383 13.251c5.934-10.286 19.08-13.8 29.366-7.868s13.8 19.08 7.868 29.366c-5.934 10.286-19.08 13.8-29.366 7.868-10.286-5.934-13.8-19.08-7.868-29.366m7.868 29.366C8.091 39.683 6.286 33.12 9.22 27.96s9.496-6.965 14.657-4.031L24 24c5.16-2.934 6.965-9.496 4.031-14.656s-9.496-6.966-14.656-4.032l-.124.071M45.497 24c0 5.936-4.812 10.749-10.748 10.749S24 29.936 24 24" />
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M18.142 29.858c2.698 0 4.88 2.193 4.88 4.89s-2.182 4.891-4.88 4.891-4.89-2.193-4.89-4.89 2.192-4.891 4.89-4.891m-.494-21.981c2.698 0 4.89 2.193 4.89 4.89s-2.193 4.88-4.89 4.88-4.88-2.181-4.88-4.88 2.182-4.89 4.88-4.89M36.705 19.11c2.698 0 4.88 2.192 4.88 4.89s-2.182 4.89-4.88 4.89-4.89-2.192-4.89-4.89 2.192-4.89 4.89-4.89" />
-    </svg>
-  ),
-  project: (
-    <svg width="24" height="24" viewBox="0 0 16 16" aria-hidden="true">
-      <path fill="var(--onboarding-blue)" d="m6.922 3.768-.644-.536A1 1 0 0 0 5.638 3H2a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H7.562a1 1 0 0 1-.64-.232" />
-      <path fill="var(--onboarding-blue-pale)" d="M13.677 10.436 16 12.67l-1.37 1.313-2.307-2.236v-.368l.974-.945zm.376-1.012-.4-.384-1.977 1.92v.788L9.353 14 8 12.672l2.306-2.237h.813l.322-.312-1.585-1.54H9.32L8.16 7.449 9.243 6.4l1.155 1.12v.524l1.605 1.536 1.097-1.064-.395-.404.535-.524h-1.098l-.268-.26L13.24 6l.272.263v1.065l.541-.529 1.353 1.313a1.11 1.11 0 0 1 0 1.592l-.813-.805Z" />
-    </svg>
-  ),
-  editor: (
-    <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
-      <path fill="currentColor" d="M29.992 19h-2v-7a5 5 0 0 0-5-5h-8.995V5h8.995a7 7 0 0 1 7 7zm-18 9h-3c-3.86 0-7-3.14-7-7v-5h2v5c0 2.757 2.243 5 5 5h3zm-2-14h-4c-1.103 0-2-.897-2-2v-2h2v2h4V2h2v10c0 1.103-.897 2-2 2M28.15 26l-2.58 2.58L26.98 30l4-4-4-4-1.42 1.41zm-11.34 0 2.58-2.58L17.98 22l-4 4 4 4 1.42-1.41zm5.17 5-1.915-.577L22.98 21l1.915.577z" />
-    </svg>
-  ),
-  mediaViewer: (
-    <svg width="24" height="24" viewBox="0 0 12 12" aria-hidden="true">
-      <g fill="currentColor">
-        <path d="M3.33 9.07c.1-.1.25-.1.35 0l2.59 2.59c-.29.2-.64.33-1.02.33h-3.5c-.38 0-.73-.12-1.02-.33l2.59-2.59z" />
-        <path fillRule="evenodd" d="M7.34 0c.39 0 .78.16 1.06.44l2.16 2.16c.28.28.44.67.44 1.06V9.5c0 .83-.67 1.5-1.5 1.5H7.88c.07-.24.12-.49.12-.75V10h1.5c.28 0 .5-.22.5-.5V4H8c-.55 0-1-.45-1-1V1H3.5c-.28 0-.5.22-.5.5V4H2V1.5C2 .67 2.67 0 3.5 0zM8 3h1.54L8 1.46z" clipRule="evenodd" />
-        <path fillRule="evenodd" d="M5.26 5c.97 0 1.75.78 1.75 1.75v3.5c0 .22-.05.43-.12.62l-2.5-2.5c-.48-.48-1.29-.48-1.77 0l-2.5 2.5c-.08-.2-.12-.4-.12-.62v-3.5C0 5.78.78 5 1.75 5zm-.01 1c-.41 0-.75.34-.75.75s.34.75.75.75.75-.34.75-.75S5.66 6 5.25 6" clipRule="evenodd" />
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-br-rim" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F8FAFC" />
+          <stop offset="100%" stopColor="#94A3B8" />
+        </linearGradient>
+        <radialGradient id="g-br-face" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="55%" stopColor="#0284C7" />
+          <stop offset="100%" stopColor="#1E3A8A" />
+        </radialGradient>
+      </defs>
+      <circle cx="24" cy="24" r="21" fill="url(#g-br-rim)" />
+      <circle cx="24" cy="24" r="18" fill="url(#g-br-face)" />
+      <circle cx="24" cy="24" r="15" stroke="rgba(255,255,255,0.28)" strokeWidth="1.2" strokeDasharray="2 3.2" />
+      <g transform="rotate(38 24 24)">
+        <polygon points="24,10 28,24 24,24" fill="#FB7185" />
+        <polygon points="24,10 20,24 24,24" fill="#EF4444" />
+        <polygon points="24,38 28,24 24,24" fill="#E2E8F0" />
+        <polygon points="24,38 20,24 24,24" fill="#FFFFFF" />
       </g>
-    </svg>
-  ),
-  componentPreview: (
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="currentColor" d="m21.41 12.09-3.91-1.74V5c0-.4-.23-.75-.59-.91l-4.5-2a.96.96 0 0 0-.81 0l-4.5 2c-.36.16-.59.52-.59.91v5.35L2.6 12.09c-.36.16-.59.52-.59.91v6c0 .4.23.75.59.91l4.5 2a.98.98 0 0 0 .82 0l4.09-1.82 4.09 1.82a.98.98 0 0 0 .82 0l4.5-2c.36-.16.59-.52.59-.91v-6c0-.4-.23-.75-.59-.91Zm-5.91-1.74L13 11.46V8.65l2.5-1.11zm-8 1.74.44.19 2.72 1.21L7.5 14.9l-3.16-1.41zm1 4.56 2.5-1.11v2.81l-2.5 1.11zm8-1.74-3.16-1.41 2.72-1.21.44-.19 3.16 1.4zM12 4.1l3.16 1.4L12 6.91 8.84 5.5zm5.5 15.37v-2.81l2.5-1.11v2.81z" />
-    </svg>
-  ),
-  problems: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M6.326 16.343a3.454 3.454 0 1 0 0-6.908 3.454 3.454 0 0 0 0 6.908m5.181 6.907a5.18 5.18 0 0 0-10.361 0m17.021-4.969a2.678 2.678 0 1 0 0-5.356 2.678 2.678 0 0 0 0 5.356m-.446-7.366h.893m-.447 0v2.009m2.999-.951.631.631m-.315-.316-1.421 1.421m2.793 1.447v.893m0-.446h-2.008m.951 2.998-.631.632m.316-.316-1.421-1.421m-1.447 2.794h-.893m.446 0v-2.009m-2.998.952-.632-.632m.316.316 1.42-1.421m-2.793-1.447v-.893m0 .447h2.009m-.952-2.999.632-.631m-.316.315 1.42 1.421M2.83 7.462 1.56 4.311l1.842.381-1.27-3.151m4.259 4.934.056-3.396 1.549 1.068L8.053.75m2.36 6.712L11.655 4.3l1.077 1.542 1.242-3.162" />
-    </svg>
-  ),
-  git: (
-    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" strokeWidth="2" aria-hidden="true">
-      <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M4.21 22.12a2.87 2.87 0 0 0 0 3.77L22.12 43.8a2.87 2.87 0 0 0 3.77 0l17.9-17.91a2.85 2.85 0 0 0 0-3.77L25.89 4.21a2.68 2.68 0 0 0-1.89-.7h0a2.66 2.66 0 0 0-1.88.71Zm22.12-4.27 3.82 3.82M17.4 8.92l4.27 4.27" />
-      <circle cx="24" cy="32.41" r="3.3" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="24" cy="15.52" r="3.3" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="32.48" cy="24" r="3.3" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
-      <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M24 29.11V18.82" />
-    </svg>
-  ),
-  runDebug: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
-      <ellipse cx="12" cy="13.5" rx="5.5" ry="6" stroke="currentColor" />
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M12 7.5V4.5M9.5 5 12 7.5 14.5 5" />
-      <path stroke="currentColor" strokeLinecap="round" d="M6.5 11H3M6.5 14.5H3M7 18l-3 1.5M17.5 11H21M17.5 14.5H21M17 18l3 1.5" />
-      <path fill="currentColor" stroke="none" d="M10.8 11.3v4.4l3.7-2.2z" />
-    </svg>
-  ),
-  ports: (
-    <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
-      <path fill="var(--onboarding-yellow)" d="M27.5 5.5h-9.3l-2.1 4.2H4.4v16.8h25.2v-21Zm0 4.2h-8.2l1.1-2.1h7.1Z" />
-      <path fill="var(--text-inverse)" d="M31.239 18.461H23.3a3.458 3.458 0 1 0-1.874 4.612 3.97 3.97 0 0 0 2.018-1.729h7.789a8.3 8.3 0 0 1 .006-2.883m-11.108 3.026a1.585 1.585 0 1 1 1.585-1.587 1.584 1.584 0 0 1-1.585 1.587" />
-      <path fill="none" stroke="var(--text-inverse)" strokeMiterlimit="10" strokeWidth="2" d="M25.239 13.951a7.909 7.909 0 1 0 .772 10.965" />
-    </svg>
-  ),
-  android: (
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="currentColor" d="M17.532 15.106a1.003 1.003 0 1 1 .001-2.007 1.003 1.003 0 0 1 0 2.007m-11.044 0a1.003 1.003 0 1 1 .001-2.007 1.003 1.003 0 0 1 0 2.007m11.4-6.018 2.006-3.459a.413.413 0 1 0-.721-.407l-2.027 3.5a12.2 12.2 0 0 0-5.13-1.108c-1.85 0-3.595.398-5.141 1.098l-2.027-3.5a.413.413 0 1 0-.72.407l1.995 3.458C2.696 10.947.345 14.417 0 18.523h24c-.334-4.096-2.675-7.565-6.112-9.435" />
-    </svg>
-),
-  desktop: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="12" rx="1.5" />
-      <path strokeLinecap="round" d="M9 20h6M12 16v4" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M7 8.5h3M7 11h5" />
-    </svg>
-  ),
-  openPencil: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M4.5 19.5l.9-3.6L16.7 4.6a2.05 2.05 0 0 1 2.9 2.9L8.1 18.6l-3.6.9z" />
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M14.5 6.5l3 3" />
-    </svg>
-  ),
-  community: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="9" cy="8" r="3.5" />
-        <path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5" />
-        <circle cx="17.5" cy="9" r="2.5" />
-        <path d="M16 15.2c2.9.3 4.9 1.9 5.5 4.8" />
-      </g>
-    </svg>
-  ),
-  extensions: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M9.5 3.5h5a2 2 0 0 1 2 2V7h1.5a2 2 0 0 1 2 2v3H17v1.5a2 2 0 0 1-2 2H13.5V18a2 2 0 0 1-2 2h-3v-1.5a2 2 0 0 1-2-2V15H3V9.5a2 2 0 0 1 2-2H6.5V7a2 2 0 0 1 2-2h1z" />
-      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M9.5 3.5v3M3.5 9.5h3M17.5 12.5H21" />
+      <circle cx="24" cy="24" r="2.2" fill="#0F172A" />
     </svg>
   ),
   aiAgent: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 3.5 13.6 8a2 2 0 0 0 1.2 1.2L19.5 11l-4.7 1.8a2 2 0 0 0-1.2 1.2L12 18.5l-1.6-4.5a2 2 0 0 0-1.2-1.2L4.5 11l4.7-1.8A2 2 0 0 0 10.4 8z" />
-        <path d="M18.5 3v3M20 4.5h-3M5.5 17.5v2.5M6.75 18.75h-2.5" />
-      </g>
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-ai-bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6366F1" />
+          <stop offset="50%" stopColor="#A855F7" />
+          <stop offset="100%" stopColor="#EC4899" />
+        </linearGradient>
+        <linearGradient id="g-ai-spark" x1="12" y1="10" x2="34" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#E0E7FF" />
+        </linearGradient>
+      </defs>
+      <rect x="4" y="4" width="40" height="40" rx="12" fill="url(#g-ai-bg)" />
+      <path d="M21 10L24.5 19.5L34 23L24.5 26.5L21 36L17.5 26.5L8 23L17.5 19.5L21 10Z" fill="url(#g-ai-spark)" />
+      <path d="M34.5 26L36.2 30.8L41 32.5L36.2 34.2L34.5 39L32.8 34.2L28 32.5L32.8 30.8L34.5 26Z" fill="#FDF4FF" fillOpacity="0.92" />
+      <circle cx="34.5" cy="14" r="2.2" fill="#FFFFFF" fillOpacity="0.75" />
     </svg>
   ),
-  debugger: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" strokeWidth="1.8" aria-hidden="true">
-      <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        <ellipse cx="12" cy="13.5" rx="5.5" ry="6" />
-        <path d="M12 7.5V4.5M9.5 5 12 7.5 14.5 5M6.5 11H3M6.5 14.5H3M7 18l-3 1.5M17.5 11H21M17.5 14.5H21M17 18l3 1.5" />
-      </g>
-      <path fill="currentColor" d="M10.8 11.3v4.4l3.7-2.2z" />
+  git: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-git-bg" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FB923C" />
+          <stop offset="55%" stopColor="#F05032" />
+          <stop offset="100%" stopColor="#B91C1C" />
+        </linearGradient>
+      </defs>
+      <rect x="10.5" y="10.5" width="27" height="27" rx="5.5" transform="rotate(45 24 24)" fill="url(#g-git-bg)" />
+      <path d="M18 13l6 6v13" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
+      <path d="M24 21l6.5 6.5" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="24" cy="19" r="3.2" fill="#FFFFFF" />
+      <circle cx="24" cy="32" r="3.2" fill="#FFFFFF" />
+      <circle cx="30.5" cy="27.5" r="3.2" fill="#FFFFFF" />
+    </svg>
+  ),
+  android: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-and-bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#4ADE80" />
+          <stop offset="55%" stopColor="#22C55E" />
+          <stop offset="100%" stopColor="#15803D" />
+        </linearGradient>
+      </defs>
+      <rect x="4" y="4" width="40" height="40" rx="12" fill="url(#g-and-bg)" />
+      <rect x="13.5" y="8.5" width="21" height="31" rx="4" stroke="#FFFFFF" strokeWidth="2.4" fill="rgba(15, 23, 42, 0.16)" />
+      <path d="M19.5 20.5l-2.1-3.2M28.5 20.5l2.1-3.2" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M17 27.5a7 7 0 0 1 14 0v2H17v-2z" fill="#FFFFFF" />
+      <circle cx="21" cy="25.2" r="1.2" fill="#15803D" />
+      <circle cx="27" cy="25.2" r="1.2" fill="#15803D" />
+      <rect x="20.5" y="34.5" width="7" height="1.8" rx="0.9" fill="#FFFFFF" fillOpacity="0.85" />
+    </svg>
+  ),
+  project: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-pe-back" x1="6" y1="8" x2="42" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#B45309" />
+        </linearGradient>
+        <linearGradient id="g-pe-front" x1="6" y1="16" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FDE047" />
+          <stop offset="100%" stopColor="#F59E0B" />
+        </linearGradient>
+      </defs>
+      <path d="M5 12a4 4 0 0 1 4-4h9.5l3.5 4H39a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V12z" fill="url(#g-pe-back)" />
+      <rect x="10" y="13" width="28" height="10" rx="2.5" fill="#38BDF8" />
+      <rect x="13" y="15.5" width="22" height="10" rx="2.5" fill="#F8FAFC" />
+      <path d="M5 19a3.5 3.5 0 0 1 3.5-3.5h31A3.5 3.5 0 0 1 43 19v17a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V19z" fill="url(#g-pe-front)" />
+      <rect x="11" y="25" width="14" height="2.4" rx="1.2" fill="rgba(120,53,15,0.35)" />
+      <rect x="11" y="29.5" width="9" height="2.4" rx="1.2" fill="rgba(120,53,15,0.25)" />
+    </svg>
+  ),
+  canvas: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-cv-bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FDF2F8" />
+          <stop offset="100%" stopColor="#EDE9FE" />
+        </linearGradient>
+        <linearGradient id="g-cv-card1" x1="10" y1="10" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F43F5E" />
+          <stop offset="100%" stopColor="#EC4899" />
+        </linearGradient>
+        <linearGradient id="g-cv-card2" x1="22" y1="22" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6366F1" />
+          <stop offset="100%" stopColor="#3B82F6" />
+        </linearGradient>
+      </defs>
+      <rect x="4" y="4" width="40" height="40" rx="12" fill="url(#g-cv-bg)" />
+      <rect x="9" y="10" width="16" height="14" rx="3.5" fill="url(#g-cv-card1)" />
+      <rect x="23" y="24" width="16" height="14" rx="3.5" fill="url(#g-cv-card2)" />
+      <path d="M25 17c5 0 6 4 6 7" stroke="#8B5CF6" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="25" cy="17" r="2.2" fill="#FFFFFF" stroke="#EC4899" strokeWidth="1.5" />
+      <circle cx="31" cy="24" r="2.2" fill="#FFFFFF" stroke="#6366F1" strokeWidth="1.5" />
+      <path d="M12 28l3.2 10.5 2.8-3.8 4.6-1-10.6-5.7z" fill="#0F172A" stroke="#FFFFFF" strokeWidth="1.4" strokeLinejoin="round" />
+    </svg>
+  ),
+  extensions: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-ex-1" x1="6" y1="16" x2="24" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#22D3EE" />
+          <stop offset="100%" stopColor="#0284C7" />
+        </linearGradient>
+        <linearGradient id="g-ex-2" x1="24" y1="6" x2="42" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#A5F3FC" />
+          <stop offset="100%" stopColor="#06B6D4" />
+        </linearGradient>
+      </defs>
+      <rect x="7" y="23" width="16" height="16" rx="3.5" fill="url(#g-ex-1)" />
+      <rect x="24" y="23" width="16" height="16" rx="3.5" fill="#0E7490" />
+      <rect x="7" y="6" width="16" height="16" rx="3.5" fill="#0891B2" />
+      <rect x="27" y="5" width="15" height="15" rx="3.5" transform="rotate(8 34.5 12.5)" fill="url(#g-ex-2)" />
+      <circle cx="15" cy="31" r="2.5" fill="rgba(255,255,255,0.4)" />
+    </svg>
+  ),
+  terminal: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-tm-rim" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#E2E8F0" />
+          <stop offset="50%" stopColor="#94A3B8" />
+          <stop offset="100%" stopColor="#475569" />
+        </linearGradient>
+        <linearGradient id="g-tm-scr" x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1E293B" />
+          <stop offset="100%" stopColor="#020617" />
+        </linearGradient>
+        <linearGradient id="g-tm-prompt" x1="11" y1="16" x2="24" y2="30" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#4ADE80" />
+          <stop offset="100%" stopColor="#10B981" />
+        </linearGradient>
+      </defs>
+      <rect x="4" y="5" width="40" height="38" rx="10" fill="url(#g-tm-rim)" />
+      <rect x="7" y="8" width="34" height="32" rx="7" fill="url(#g-tm-scr)" />
+      <path d="M13 17l7.5 6-7.5 6" stroke="url(#g-tm-prompt)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="23" y="27" width="11" height="3.4" rx="1.4" fill="#A7F3D0" />
+      <path d="M7 15a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v4L7 27V15z" fill="rgba(255,255,255,0.05)" />
+    </svg>
+  ),
+  openPencil: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-op-bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFF1F2" />
+          <stop offset="100%" stopColor="#FFE4E6" />
+        </linearGradient>
+        <linearGradient id="g-op-body" x1="12" y1="36" x2="36" y2="12" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#E11D48" />
+          <stop offset="100%" stopColor="#FB7185" />
+        </linearGradient>
+      </defs>
+      <rect x="3" y="3" width="42" height="42" rx="12" fill="url(#g-op-bg)" />
+      <path d="M12 36l3-9.5L31.5 10l6.5 6.5L21.5 33 12 36z" fill="url(#g-op-body)" />
+      <path d="M31.5 10l3.5-3.5a2.8 2.8 0 0 1 4 0l2.5 2.5a2.8 2.8 0 0 1 0 4L38 16.5 31.5 10z" fill="#F59E0B" />
+      <path d="M12 36l1.8-5.5 3.7 3.7L12 36z" fill="#1E293B" />
+      <circle cx="12" cy="36" r="2.2" fill="#3B82F6" />
+    </svg>
+  ),
+  desktop: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-de-scr" x1="6" y1="8" x2="42" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#60A5FA" />
+          <stop offset="100%" stopColor="#1D4ED8" />
+        </linearGradient>
+      </defs>
+      <path d="M19 35h10l2 6H17l2-6z" fill="#94A3B8" />
+      <rect x="14" y="40" width="20" height="2.6" rx="1.3" fill="#CBD5E1" />
+      <rect x="4" y="7" width="40" height="28" rx="4.5" fill="#1E293B" stroke="#64748B" strokeWidth="1.4" />
+      <rect x="7" y="10" width="34" height="21" rx="2.2" fill="url(#g-de-scr)" />
+      <rect x="12" y="13.5" width="24" height="14" rx="2" fill="rgba(255,255,255,0.9)" />
+      <rect x="12" y="13.5" width="24" height="4" rx="2" fill="#E2E8F0" />
+      <circle cx="15" cy="15.5" r="0.9" fill="#EF4444" />
+      <circle cx="18" cy="15.5" r="0.9" fill="#F59E0B" />
+    </svg>
+  ),
+  componentPreview: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-cp-top" x1="12" y1="6" x2="36" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#E879F9" />
+          <stop offset="100%" stopColor="#A855F7" />
+        </linearGradient>
+      </defs>
+      <polygon points="24,6 41,15.5 24,25 7,15.5" fill="url(#g-cp-top)" />
+      <polygon points="7,15.5 24,25 24,42 7,32.5" fill="#7E22CE" />
+      <polygon points="41,15.5 24,25 24,42 41,32.5" fill="#581C87" />
+      <polygon points="24,11 32,15.5 24,20 16,15.5" fill="#FFFFFF" fillOpacity="0.85" />
+    </svg>
+  ),
+  runDebug: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-rd-play" x1="8" y1="8" x2="34" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#A3E635" />
+          <stop offset="100%" stopColor="#16A34A" />
+        </linearGradient>
+      </defs>
+      <rect x="3" y="3" width="42" height="42" rx="12" fill="#141E17" stroke="rgba(132,204,22,0.35)" strokeWidth="1.2" />
+      <path d="M13 11.5a2 2 0 0 1 3-1.7l20 12.5a2 2 0 0 1 0 3.4l-20 12.5a2 2 0 0 1-3-1.7V11.5z" fill="url(#g-rd-play)" />
+      <circle cx="34" cy="34" r="8.5" fill="#F43F5E" stroke="#141E17" strokeWidth="2" />
+      <circle cx="34" cy="34" r="3.2" fill="#FFFFFF" />
+    </svg>
+  ),
+  community: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-cm-1" x1="6" y1="8" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#2DD4BF" />
+          <stop offset="100%" stopColor="#0D9488" />
+        </linearGradient>
+        <linearGradient id="g-cm-2" x1="20" y1="16" x2="44" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#0284C7" />
+        </linearGradient>
+      </defs>
+      <path d="M8 14a6 6 0 0 1 6-6h15a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H17l-6 5v-5.5A6 6 0 0 1 8 24V14z" fill="url(#g-cm-1)" />
+      <path d="M21 21a5 5 0 0 1 5-5h11a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5h-2v4.5L30 34h-4a5 5 0 0 1-5-5v-8z" fill="url(#g-cm-2)" fillOpacity="0.92" />
+      <circle cx="27" cy="25" r="1.6" fill="#FFFFFF" />
+      <circle cx="32" cy="25" r="1.6" fill="#FFFFFF" />
+      <circle cx="37" cy="25" r="1.6" fill="#FFFFFF" />
+    </svg>
+  ),
+  mediaViewer: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-mv-back" x1="8" y1="6" x2="40" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#6366F1" />
+        </linearGradient>
+        <linearGradient id="g-mv-bg" x1="6" y1="10" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FB7185" />
+          <stop offset="50%" stopColor="#D946EF" />
+          <stop offset="100%" stopColor="#7C3AED" />
+        </linearGradient>
+      </defs>
+      <rect x="8" y="6" width="32" height="28" rx="7" transform="rotate(-7 24 20)" fill="url(#g-mv-back)" />
+      <rect x="5" y="10" width="38" height="31" rx="8.5" fill="url(#g-mv-bg)" />
+      <circle cx="15.5" cy="19.5" r="3.2" fill="#FEF08A" />
+      <path d="M5 33l10-9.5 7 6.5 6.5-6.5L43 34v-1 0a8.5 8.5 0 0 1-8.5 8h-21A8.5 8.5 0 0 1 5 33z" fill="rgba(15,23,42,0.45)" />
+      <circle cx="24" cy="25.5" r="8" fill="rgba(255,255,255,0.24)" stroke="rgba(255,255,255,0.65)" strokeWidth="1.3" />
+      <polygon points="22,22 28.5,25.5 22,29" fill="#FFFFFF" />
     </svg>
   ),
   testExplorer: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" strokeWidth="1.8" aria-hidden="true">
-      <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M9 3h6M10 3v5l-5 9.5A2.5 2.5 0 0 0 7.2 21h9.6a2.5 2.5 0 0 0 2.2-3.5L14 8V3" />
-        <path d="M7.2 14h9.6M9.5 17.5h.01M13 17.5h1.5" />
-      </g>
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-te-bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#065F46" />
+          <stop offset="100%" stopColor="#0F172A" />
+        </linearGradient>
+        <linearGradient id="g-te-liq" x1="14" y1="24" x2="34" y2="39" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#34D399" />
+          <stop offset="100%" stopColor="#059669" />
+        </linearGradient>
+      </defs>
+      <rect x="3" y="3" width="42" height="42" rx="12" fill="url(#g-te-bg)" stroke="rgba(52,211,153,0.35)" strokeWidth="1.2" />
+      <path d="M18 10h12" stroke="#A7F3D0" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M20 10v9.5L11.5 34.2A3.2 3.2 0 0 0 14.3 39h19.4a3.2 3.2 0 0 0 2.8-4.8L28 19.5V10" fill="rgba(255,255,255,0.12)" stroke="#E2E8F0" strokeWidth="2" />
+      <path d="M14.5 29h19l2.4 4.8a2.2 2.2 0 0 1-2 3.2H14.1a2.2 2.2 0 0 1-2-3.2L14.5 29z" fill="url(#g-te-liq)" />
+      <path d="M20 32l2.8 2.8 5.5-5.5" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ),
   localHistory: (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" strokeWidth="1.8" aria-hidden="true">
-      <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3.5 12a8.5 8.5 0 1 0 2.4-5.9L3 8.5" />
-        <path d="M3 4v4.5h4.5M12 7.5V12l3 2" />
-      </g>
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-lh-bg" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6366F1" />
+          <stop offset="100%" stopColor="#312E81" />
+        </linearGradient>
+      </defs>
+      <circle cx="24" cy="24" r="20" fill="url(#g-lh-bg)" />
+      <path d="M12.5 18A13 13 0 1 1 13 31" stroke="#E0E7FF" strokeWidth="3" strokeLinecap="round" />
+      <polygon points="9,12 10.5,21 17.5,16.5" fill="#E0E7FF" />
+      <path d="M24 15.5V24l6 3.5" stroke="#FDE047" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="24" cy="24" r="2.2" fill="#FFFFFF" />
+    </svg>
+  ),
+  problems: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-pr-bg" x1="10" y1="8" x2="38" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FB7185" />
+          <stop offset="50%" stopColor="#EF4444" />
+          <stop offset="100%" stopColor="#B91C1C" />
+        </linearGradient>
+      </defs>
+      <path d="M21 8.5a3.5 3.5 0 0 1 6 0l15 26a3.5 3.5 0 0 1-3 5.2H9a3.5 3.5 0 0 1-3-5.2l15-26z" fill="url(#g-pr-bg)" />
+      <rect x="22" y="18" width="4" height="11" rx="2" fill="#FFFFFF" />
+      <circle cx="24" cy="33.5" r="2.3" fill="#FFFFFF" />
+    </svg>
+  ),
+  output: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-out-bg" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#475569" />
+          <stop offset="100%" stopColor="#1E293B" />
+        </linearGradient>
+      </defs>
+      <path d="M10 6h19l11 11v25a3.5 3.5 0 0 1-3.5 3.5h-26.5A3.5 3.5 0 0 1 6.5 42V9.5A3.5 3.5 0 0 1 10 6z" fill="url(#g-out-bg)" stroke="#64748B" strokeWidth="1.2" />
+      <path d="M29 6v8.5a2.5 2.5 0 0 0 2.5 2.5H40" fill="#94A3B8" />
+      <rect x="13" y="21" width="16" height="3" rx="1.5" fill="#38BDF8" />
+      <rect x="13" y="27.5" width="21" height="3" rx="1.5" fill="#34D399" />
+      <rect x="13" y="34" width="12" height="3" rx="1.5" fill="#FBBF24" />
+    </svg>
+  ),
+  debugger: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-db-bg" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FB7185" />
+          <stop offset="55%" stopColor="#E11D48" />
+          <stop offset="100%" stopColor="#881337" />
+        </linearGradient>
+      </defs>
+      <circle cx="24" cy="24" r="20" fill="url(#g-db-bg)" />
+      <circle cx="24" cy="24" r="15.5" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
+      <path d="M18.5 12.5l3 3.5M29.5 12.5l-3 3.5M11.5 23.5h5M31.5 23.5h5M13 31.5l4-2M35 31.5l-4-2" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+      <rect x="16.5" y="15.5" width="15" height="19.5" rx="7.5" fill="#FFFFFF" />
+      <path d="M16.5 21.5h15" stroke="#E11D48" strokeWidth="2.2" />
+      <path d="M24 21.5v13.5" stroke="#E11D48" strokeWidth="2.2" />
+    </svg>
+  ),
+  editor: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-ce-bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1E3A8A" />
+          <stop offset="100%" stopColor="#0F172A" />
+        </linearGradient>
+      </defs>
+      <rect x="3" y="3" width="42" height="42" rx="12" fill="url(#g-ce-bg)" stroke="rgba(59,130,246,0.45)" strokeWidth="1.2" />
+      <path d="M17.5 16L9.5 24l8 8" stroke="#38BDF8" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M30.5 16l8 8-8 8" stroke="#60A5FA" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M26.5 13.5l-5 21" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  ),
+  ports: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-pt-bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FACC15" />
+          <stop offset="55%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#D97706" />
+        </linearGradient>
+      </defs>
+      <rect x="4" y="4" width="40" height="40" rx="12" fill="url(#g-pt-bg)" />
+      <rect x="11" y="13" width="26" height="22" rx="5.5" fill="#1E293B" />
+      <rect x="15.5" y="17.5" width="17" height="9" rx="2" fill="#0F172A" />
+      <path d="M18.5 17.5v4.5M22.2 17.5v4.5M25.8 17.5v4.5M29.5 17.5v4.5" stroke="#FACC15" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="17.5" cy="30.5" r="2.1" fill="#22C55E" />
+      <circle cx="30.5" cy="30.5" r="2.1" fill="#38BDF8" />
+    </svg>
+  ),
+  extension: (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <rect x="6" y="6" width="36" height="36" rx="11" fill="#3F3F46" />
+      <path d="M19 15h4a2.5 2.5 0 0 1 5 0h1a2 2 0 0 1 2 2v4a2.5 2.5 0 0 1 0 5v4a2 2 0 0 1-2 2h-4a2.5 2.5 0 0 0-5 0h-1a2 2 0 0 1-2-2v-4a2.5 2.5 0 0 0 0-5v-4a2 2 0 0 1 2-2z" fill="#E4E4E7" />
     </svg>
   ),
 };
 
 const PANEL_TYPES = [
   {
-    id: "aiAgent",
-    name: "AI Agent",
-    component: "aiAgent",
-    description: "OpenCode's native coding-agent web interface",
-    accent: "var(--code-magenta)",
-    icon: I.aiAgent,
-    config: {},
-  },
-  {
-    id: "canvas",
-    name: "Canvas",
-    component: "canvas",
-    description: "Visual project map — every page & component as live preview cards",
-    accent: "var(--teal)",
-    icon: I.canvas,
-    config: {},
-  },
-  {
-    id: "terminal",
-    name: "Terminal",
-    component: "terminal",
-    description: "Integrated command line terminal shell",
-    accent: "var(--teal)",
-    icon: I.terminal,
-    config: {},
-  },
-  {
     id: "browser",
     name: "Browser",
     component: "panel3",
     description: "Internal web browser and previewer",
     accent: "var(--code-blue)",
-    icon: I.browser,
+    category: "preview",
+    icon: A.browser,
     config: { type: "browser", title: "Browser", url: "https://www.google.com" },
   },
   {
-    id: "project",
-    name: "Project Explorer",
-    component: "projectPanel",
-    description: "File tree and workspace file navigator",
-    accent: "var(--text-secondary)",
-    icon: I.project,
-    config: {},
-  },
-  {
-    id: "editor",
-    name: "Code Editor",
-    component: "editor",
-    description: "Monaco code editor with syntax highlighting",
-    accent: "var(--code-cyan)",
-    icon: I.editor,
-    config: {},
-  },
-  {
-    id: "mediaViewer",
-    name: "Media Viewer",
-    component: "mediaViewer",
-    description: "Preview images, videos, and media assets",
+    id: "aiAgent",
+    name: "AI Agent",
+    component: "aiAgent",
+    description: "OpenCode's native coding-agent web interface",
     accent: "var(--code-magenta)",
-    icon: I.mediaViewer,
-    config: {},
-  },
-  {
-    id: "componentPreview",
-    name: "Component Preview",
-    component: "componentPreview",
-    description: "Live interactive JSX / TSX React component preview",
-    accent: "var(--teal)",
-    icon: I.componentPreview,
-    config: {},
-  },
-  {
-    id: "openPencil",
-    name: "OpenPencil",
-    component: "openPencil",
-    description: "Open-source design editor — .fig files, AI canvas, design-to-code",
-    accent: "var(--code-magenta)",
-    icon: I.openPencil,
-    config: {},
-  },
-  {
-    id: "problems",
-    name: "Problems",
-    component: "problems",
-    description: "Errors and warnings from TypeScript and linter",
-    accent: "var(--danger)",
-    icon: I.problems,
-    config: {},
-  },
-  {
-    id: "output",
-    name: "Output",
-    component: "output",
-    description: "App, Git, Updater & Live Server logs",
-    accent: "var(--text-secondary)",
-    icon: <OutputIcon size={24} />,
-    config: {},
-  },
-  {
-    id: "runDebug",
-    name: "Run & Debug",
-    component: "runDebug",
-    description: "Run code with launch configs, runners & npm scripts",
-    accent: "var(--success)",
-    icon: I.runDebug,
-    config: {},
-  },
-  {
-    id: "debugger",
-    name: "Debugger",
-    component: "debugPanel",
-    description: "Breakpoints, call stack, variables and watches for Node & Python",
-    accent: "var(--danger)",
-    icon: I.debugger,
-    config: {},
-  },
-  {
-    id: "testExplorer",
-    name: "Test Explorer",
-    component: "testExplorer",
-    description: "Discover, run and debug Jest, Vitest, Mocha, node:test, pytest & unittest",
-    accent: "var(--success)",
-    icon: I.testExplorer,
-    config: {},
-  },
-  {
-    id: "localHistory",
-    name: "Local History",
-    component: "localHistory",
-    description: "Browse and restore snapshots of the active file",
-    accent: "var(--warn-gold)",
-    icon: I.localHistory,
+    category: "preview",
+    icon: A.aiAgent,
     config: {},
   },
   {
@@ -295,16 +423,8 @@ const PANEL_TYPES = [
     component: "gitPanel",
     description: "Git status, diff and file changes",
     accent: "var(--code-orange)",
-    icon: I.git,
-    config: {},
-  },
-  {
-    id: "ports",
-    name: "Ports",
-    component: "ports",
-    description: "Forwarded ports & running dev servers",
-    accent: "var(--warn-gold)",
-    icon: I.ports,
+    category: "workspace",
+    icon: A.git,
     config: {},
   },
   {
@@ -313,25 +433,28 @@ const PANEL_TYPES = [
     component: "androidEmulator",
     description: "Run Android apps — SDK auto-setup with live device screen",
     accent: "var(--success)",
-    icon: I.android,
+    category: "preview",
+    icon: A.android,
     config: {},
   },
   {
-    id: "desktop",
-    name: "Desktop Emulator",
-    component: "desktopEmulator",
-    description: "Run desktop OSes via QEMU — create VMs, boot ISOs, live guest screen",
-    accent: "var(--code-blue)",
-    icon: I.desktop,
+    id: "project",
+    name: "Project Explorer",
+    component: "projectPanel",
+    description: "File tree and workspace file navigator",
+    accent: "var(--text-secondary)",
+    category: "workspace",
+    icon: A.project,
     config: {},
   },
   {
-    id: "community",
-    name: "Community",
-    component: "community",
-    description: "Stars, contributors, issues, releases — get involved",
-    accent: "var(--code-yellow)",
-    icon: I.community,
+    id: "canvas",
+    name: "Canvas",
+    component: "canvas",
+    description: "Visual project map — every page & component as live preview cards",
+    accent: "var(--teal)",
+    category: "preview",
+    icon: A.canvas,
     config: {},
   },
   {
@@ -340,7 +463,148 @@ const PANEL_TYPES = [
     component: "extensions",
     description: "Manage Chrome extensions loaded into the Browser panel",
     accent: "var(--code-blue)",
-    icon: I.extensions,
+    category: "workspace",
+    icon: A.extensions,
+    config: {},
+  },
+  {
+    id: "terminal",
+    name: "Terminal",
+    component: "terminal",
+    description: "Integrated command line terminal shell",
+    accent: "var(--teal)",
+    category: "debug",
+    icon: A.terminal,
+    config: {},
+  },
+  {
+    id: "openPencil",
+    name: "OpenPencil",
+    component: "openPencil",
+    description: "Open-source design editor — .fig files, AI canvas, design-to-code",
+    accent: "var(--code-magenta)",
+    category: "preview",
+    icon: A.openPencil,
+    config: {},
+  },
+  {
+    id: "desktop",
+    name: "Desktop Emulator",
+    component: "desktopEmulator",
+    description: "Run desktop OSes via QEMU — create VMs, boot ISOs, live guest screen",
+    accent: "var(--code-blue)",
+    category: "preview",
+    icon: A.desktop,
+    config: {},
+  },
+  {
+    id: "componentPreview",
+    name: "Component Preview",
+    component: "componentPreview",
+    description: "Live interactive JSX / TSX React component preview",
+    accent: "var(--teal)",
+    category: "workspace",
+    icon: A.componentPreview,
+    config: {},
+  },
+  {
+    id: "runDebug",
+    name: "Run & Debug",
+    component: "runDebug",
+    description: "Run code with launch configs, runners & npm scripts",
+    accent: "var(--success)",
+    category: "debug",
+    icon: A.runDebug,
+    config: {},
+  },
+  {
+    id: "community",
+    name: "Community",
+    component: "community",
+    description: "Stars, contributors, issues, releases — get involved",
+    accent: "var(--code-yellow)",
+    category: "workspace",
+    icon: A.community,
+    config: {},
+  },
+  {
+    id: "mediaViewer",
+    name: "Media Viewer",
+    component: "mediaViewer",
+    description: "Preview images, videos, and media assets",
+    accent: "var(--code-magenta)",
+    category: "workspace",
+    icon: A.mediaViewer,
+    config: {},
+  },
+  {
+    id: "testExplorer",
+    name: "Test Explorer",
+    component: "testExplorer",
+    description: "Discover, run and debug Jest, Vitest, Mocha, node:test, pytest & unittest",
+    accent: "var(--success)",
+    category: "debug",
+    icon: A.testExplorer,
+    config: {},
+  },
+  {
+    id: "localHistory",
+    name: "Local History",
+    component: "localHistory",
+    description: "Browse and restore snapshots of the active file",
+    accent: "var(--warn-gold)",
+    category: "workspace",
+    icon: A.localHistory,
+    config: {},
+  },
+  {
+    id: "problems",
+    name: "Problems",
+    component: "problems",
+    description: "Errors and warnings from TypeScript and linter",
+    accent: "var(--danger)",
+    category: "debug",
+    icon: A.problems,
+    config: {},
+  },
+  {
+    id: "output",
+    name: "Output",
+    component: "output",
+    description: "App, Git, Updater & Live Server logs",
+    accent: "var(--text-secondary)",
+    category: "debug",
+    icon: A.output,
+    config: {},
+  },
+  {
+    id: "debugger",
+    name: "Debugger",
+    component: "debugPanel",
+    description: "Breakpoints, call stack, variables and watches for Node & Python",
+    accent: "var(--danger)",
+    category: "debug",
+    icon: A.debugger,
+    config: {},
+  },
+  {
+    id: "editor",
+    name: "Code Editor",
+    component: "editor",
+    description: "Code editor with syntax highlighting",
+    accent: "var(--code-cyan)",
+    category: "workspace",
+    icon: A.editor,
+    config: {},
+  },
+  {
+    id: "ports",
+    name: "Ports",
+    component: "ports",
+    description: "Forwarded ports & running dev servers",
+    accent: "var(--warn-gold)",
+    category: "debug",
+    icon: A.ports,
     config: {},
   },
 ];
@@ -364,7 +628,6 @@ export const bumpPanelUsage = (component) => {
 
 const BlankPanel = ({ nodeId, config }) => {
   const [query, setQuery] = useState("");
-  const [usage] = useState(readUsage);
   const searchRef = useRef(null);
   const gridRef = useRef(null);
 
@@ -391,31 +654,33 @@ const BlankPanel = ({ nodeId, config }) => {
       component: "extView",
       description: `Extension view — ${v.extName}`,
       accent: "var(--code-magenta)",
-      icon: I.extensions,
+      category: "extension",
+      icon: A.extension,
       config: { extId: v.extId, viewType: v.viewType },
     })),
   ], [extViews]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = !q
-      ? allTypes
-      : allTypes.filter((p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.description.toLowerCase().includes(q) ||
-          p.id.toLowerCase().includes(q)
-        );
+    const list = allTypes.filter((p) => {
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q)
+      );
+    });
     // Sort by usage — most-used first, original order breaks ties
     return [...list].sort(
-      (a, b) => (usage[b.component] || 0) - (usage[a.component] || 0)
+      (a, b) => (readUsage()[b.component] || 0) - (readUsage()[a.component] || 0)
     );
-  }, [query, usage, allTypes]);
+  }, [query, allTypes]);
 
-  // Arrow keys move the focus between cards; Enter/Space opens the panel.
+  // Arrow keys move the focus between tiles; Enter/Space opens the panel.
   const handleGridKeyDown = (e) => {
     const keys = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"];
     if (!keys.includes(e.key) || !gridRef.current) return;
-    const cards = [...gridRef.current.querySelectorAll(".bp-card")];
+    const cards = [...gridRef.current.querySelectorAll(".app-tile")];
     const from = cards.indexOf(document.activeElement);
     if (from === -1) return;
     const cols = getComputedStyle(gridRef.current).gridTemplateColumns.split(" ").length || 1;
@@ -462,72 +727,69 @@ const BlankPanel = ({ nodeId, config }) => {
   };
 
   return (
-    <div className="bp-root">
-      <div className="bp-glow" aria-hidden="true" />
-      <div className="bp-inner">
-        <div className="bp-search">
-          <Search size={15} className="bp-search__ico" />
-          <input
-            ref={searchRef}
-            className="bp-search__input"
-            type="text"
-            placeholder="Search panels… (e.g. terminal, git, browser)"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                if (query) setQuery("");
-                else searchRef.current?.blur();
-              }
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                gridRef.current?.querySelector(".bp-card")?.focus();
-              }
-            }}
-            spellCheck={false}
-            aria-label="Search panels"
-          />
-          {query ? (
-            <button
-              className="bp-search__clear"
-              title="Clear search (Esc)"
-              onClick={() => { setQuery(""); searchRef.current?.focus(); }}
-            >
-              <X size={13} />
-            </button>
-          ) : (
-            <span className="bp-search__hint" aria-hidden="true">Esc</span>
-          )}
+    <div className="ibx-drawer-root">
+      <div className="drawer" role="dialog" aria-label="App Drawer">
+        <div className="drawer-header">
+          <div className="search-row">
+            <Search size={15} className="search-icon" aria-hidden="true" />
+            <input
+              ref={searchRef}
+              className="search-input"
+              type="text"
+              placeholder="Search apps… (e.g. terminal, git, browser)"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  if (query) setQuery("");
+                  else searchRef.current?.blur();
+                }
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  gridRef.current?.querySelector(".app-tile")?.focus();
+                }
+              }}
+              spellCheck={false}
+              aria-label="Search panels"
+            />
+            {query ? (
+              <button
+                className="search-clear"
+                title="Clear search (Esc)"
+                onClick={() => { setQuery(""); searchRef.current?.focus(); }}
+              >
+                <X size={13} />
+              </button>
+            ) : (
+              <span className="kbd-hint" aria-hidden="true">Esc</span>
+            )}
+          </div>
         </div>
 
-        {filtered.length === 0 ? (
-          <div className="bp-empty">
-            <div className="bp-empty__title">No panels match “{query.trim()}”</div>
-            <div className="bp-empty__hint">Try another word, or clear the search.</div>
-          </div>
-        ) : (
-        <>
-        <div className="bp-count">
-          {filtered.length} {filtered.length === 1 ? "panel" : "panels"}
+        <div className="drawer-body">
+          {filtered.length === 0 ? (
+            <div className="empty-state visible">
+              No panels match “{query.trim()}”
+            </div>
+          ) : (
+            <div className="app-grid" ref={gridRef} onKeyDown={handleGridKeyDown}>
+              {filtered.map((panel) => (
+                <button
+                  key={panel.id}
+                  type="button"
+                  className="app-tile"
+                  data-name={panel.id}
+                  data-category={panel.category}
+                  title={panel.name}
+                  onClick={() => handleSelect(panel)}
+                >
+                  <span className="app-logo">{panel.icon}</span>
+                  <span className="app-label">{panel.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        <div className="bp-grid" ref={gridRef} onKeyDown={handleGridKeyDown}>
-          {filtered.map((panel) => (
-            <button
-              key={panel.id}
-              className="bp-card"
-              style={{ "--bp-accent": panel.accent }}
-              onClick={() => handleSelect(panel)}
-            >
-              <span className="bp-icon">{panel.icon}</span>
-              <span className="bp-card__body">
-                <span className="bp-name">{panel.name}</span>
-                <span className="bp-desc">{panel.description}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-        </>
-        )}
       </div>
     </div>
   );

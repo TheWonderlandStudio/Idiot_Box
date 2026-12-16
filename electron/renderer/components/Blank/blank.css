@@ -1,101 +1,110 @@
-/* ── Blank / New Panel launcher ─────────────────────────────────────────── */
-/* All tokens come from the CENTRAL sheet (variables.css). */
+/* ── Blank / New Panel — App Drawer ─────────────────────────────────────── */
 
-.bp-root {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.ibx-drawer-root {
+  --drawer-tile: 44px;
+  --drawer-pad-x: 20px;
+  --drawer-label: 11px;
   height: 100%;
   width: 100%;
-  background: var(--bg-surface);
-  color: var(--text-bright);
-  padding: var(--space-28) var(--space-24);
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: clamp(10px, 2.4vw, 20px) clamp(8px, 2vw, 16px);
   box-sizing: border-box;
-  overflow-y: auto;
-  overflow-x: hidden;
+  container-type: inline-size;
+  container-name: appdrawer;
+  font-family: 'Inter', var(--font-ui), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--text-primary, #f3f4f6);
+  /* Soft theme surface with a faint accent wash — no flat black backdrop. */
+  background:
+    radial-gradient(120% 90% at 50% -10%, color-mix(in srgb, var(--accent, #60a5fa) 10%, transparent) 0%, transparent 60%),
+    var(--bg-vscode, #1e1f23);
+  -webkit-font-smoothing: antialiased;
   user-select: none;
 }
 
-/* Soft accent wash behind the header */
-.bp-glow {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 260px;
-  pointer-events: none;
-  background: radial-gradient(
-    60% 100% at 50% 0%,
-    var(--accent-soft-a12) 0%,
-    transparent 70%
-  );
+.ibx-drawer-root *,
+.ibx-drawer-root *::before,
+.ibx-drawer-root *::after {
+  box-sizing: border-box;
 }
 
-.bp-inner {
-  position: relative;
-  max-width: 720px;
+.drawer {
   width: 100%;
-  margin: auto 0;
-  flex-shrink: 0;
-  padding-block: var(--space-8);
+  max-width: 720px;
+  background: transparent;
+  margin: auto;
+  min-width: 0;
+  border: none;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
 }
 
-/* ── Search ────────────────────────────────────────────────────────────── */
+/* Header & Search */
+.drawer-header {
+  padding: clamp(10px, 2vw, 18px) clamp(10px, 2.2vw, 22px) clamp(8px, 1.6vw, 14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 
-.bp-search {
+.search-row {
   display: flex;
   align-items: center;
-  gap: var(--space-8);
-  max-width: 460px;
-  margin: 0 auto var(--space-16);
-  padding: var(--space-8) var(--space-12);
-  background: var(--bg-vscode);
-  border: var(--space-1) solid var(--border-subtle);
-  border-radius: var(--radius-full, 999px);
-  transition: border-color var(--t-slow) ease, box-shadow var(--t-slow) ease;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.16);
+  border-radius: 99px;
+  padding: clamp(5px, 1vw, 8px) clamp(10px, 2vw, 14px);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.bp-search:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft-a12);
+.search-row:focus-within {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(96, 165, 250, 0.55);
+  border-bottom-color: #60a5fa;
 }
 
-.bp-search__ico {
-  color: var(--text-muted);
+.search-icon {
+  color: #a1a7b3;
   flex-shrink: 0;
 }
 
-.bp-search:focus-within .bp-search__ico {
-  color: var(--accent-light);
-}
-
-.bp-search__input {
+.search-input {
   flex: 1;
   min-width: 0;
   background: transparent;
   border: none;
   outline: none;
-  color: var(--text-input);
-  font-size: var(--fs-title);
-  font-family: var(--font-ui);
-  padding: var(--space-2) 0;
-}
-
-.bp-search__input::placeholder {
-  color: var(--text-placeholder);
-}
-
-.bp-search__hint {
-  flex-shrink: 0;
-  padding: 1px var(--space-6);
-  border: var(--space-1) solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  font-family: var(--font-mono, var(--font-ui));
+  color: #f3f4f6;
+  font-family: inherit;
+  font-size: clamp(12px, 1.6vw, 13px);
   line-height: 1.4;
 }
 
-.bp-search__clear {
+.search-input::placeholder {
+  color: #a1a7b3;
+}
+
+.kbd-hint {
+  font-family: 'JetBrains Mono', var(--font-mono), monospace;
+  font-size: 11px;
+  color: #717784;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 5px;
+  padding: 2px 6px;
+  line-height: 1.2;
+  user-select: none;
+}
+
+.search-clear {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -104,173 +113,133 @@
   padding: 0;
   background: transparent;
   border: none;
-  border-radius: var(--radius-full, 999px);
-  color: var(--text-muted);
+  border-radius: 99px;
+  color: #a1a7b3;
   cursor: pointer;
   flex-shrink: 0;
 }
 
-.bp-search__clear:hover {
-  background: var(--bg-hover-strong);
-  color: var(--text-hover);
+.search-clear:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f3f4f6;
 }
 
-/* ── Result count ──────────────────────────────────────────────────────── */
-
-.bp-count {
-  max-width: 720px;
-  margin: 0 auto var(--space-8);
-  padding-inline: var(--space-2);
-  font-size: var(--fs-small);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  text-align: left;
+/* App Grid */
+.drawer-body {
+  padding: clamp(10px, 2vw, 16px) var(--drawer-pad-x) clamp(12px, 2vw, 20px);
 }
 
-/* ── Empty state ───────────────────────────────────────────────────────── */
-
-.bp-empty {
-  max-width: 460px;
-  margin: var(--space-8) auto var(--space-24);
-  padding: var(--space-24) var(--space-16);
-  border: var(--space-1) dashed var(--border-subtle);
-  border-radius: var(--radius-lg);
-  text-align: center;
-}
-
-.bp-empty__title {
-  font-size: var(--fs-title);
-  color: var(--text-secondary);
-  margin-bottom: var(--space-4);
-}
-
-.bp-empty__hint {
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-/* ── Card grid ─────────────────────────────────────────────────────────── */
-
-.bp-grid {
+/* Auto-fill keeps the row count right at any panel width. */
+.app-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
-  gap: var(--space-10);
-  justify-content: center;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: clamp(4px, 1vw, 8px) clamp(2px, 0.6vw, 4px);
 }
 
-.bp-card {
-  --bp-accent: var(--accent);
+.app-tile {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: clamp(6px, 1.4vw, 12px) 4px clamp(6px, 1.2vw, 10px);
+  min-width: 0;
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-10);
-  text-align: left;
-  padding: var(--space-10) var(--space-12);
-  background: var(--bg-vscode);
-  border: var(--space-1) solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
   cursor: pointer;
+  text-align: center;
+  color: #f3f4f6;
+  font-family: inherit;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+  position: relative;
   outline: none;
-  color: inherit;
-  font-family: var(--font-ui);
-  transition: background var(--t-slow) ease, border-color var(--t-slow) ease,
-    transform var(--t-slow) ease, box-shadow var(--t-slow) ease;
 }
 
-.bp-card:hover {
-  background: var(--bg-hover);
-  border-color: color-mix(in srgb, var(--bp-accent) 45%, var(--border-subtle));
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-card-hover);
+.app-tile:hover {
+  background: rgba(255, 255, 255, 0.065);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
-.bp-card:focus-visible {
-  border-color: var(--bp-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bp-accent) 30%, transparent);
+.app-tile:focus-visible {
+  background: rgba(255, 255, 255, 0.065);
+  border-color: rgba(96, 165, 250, 0.55);
 }
 
-.bp-icon {
+.app-tile:active {
+  transform: scale(0.97);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.app-logo {
+  width: var(--drawer-tile);
+  height: var(--drawer-tile);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
   flex-shrink: 0;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--bp-accent) 12%, transparent);
-  color: var(--bp-accent);
-  line-height: 0;
-  transition: background var(--t-slow) ease;
+  filter: none;
+  transition: transform 0.16s ease;
 }
 
-.bp-card:hover .bp-icon {
-  background: color-mix(in srgb, var(--bp-accent) 20%, transparent);
+.app-tile:hover .app-logo {
+  transform: scale(1.06);
 }
 
-.bp-icon svg {
-  width: 18px;
-  height: 18px;
+.app-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-.bp-card__body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding-top: 1px;
+.app-label {
+  font-size: var(--drawer-label);
+  font-weight: 400;
+  line-height: 1.25;
+  color: #f3f4f6;
+  letter-spacing: -0.005em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
-.bp-name {
-  font-size: var(--fs-title);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.005em;
-  color: var(--text-hover);
+.empty-state {
+  padding: 36px 16px;
+  text-align: center;
+  color: #717784;
+  font-size: 13px;
 }
 
-.bp-desc {
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-  line-height: var(--lh-md);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+/* ── Container queries: the panel can be any width on any screen ──────── */
+@container appdrawer (max-width: 560px) {
+  .drawer { --drawer-tile: 38px; --drawer-pad-x: 12px; --drawer-label: 10px; }
+  .kbd-hint { display: none; }
 }
 
-/* ── Responsive: small panels / windows ────────────────────────────────── */
-
-@media (max-width: 700px) {
-  .bp-root { padding: var(--space-16); }
-  .bp-search { max-width: 100%; margin-bottom: var(--space-12); }
-  .bp-grid { grid-template-columns: 1fr; gap: var(--space-8); }
-  .bp-card:hover { transform: none; }
+@container appdrawer (max-width: 420px) {
+  .drawer { --drawer-tile: 32px; --drawer-pad-x: 8px; --drawer-label: 9.5px; }
+  .app-label { display: none; }
+  .app-grid { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+  .drawer-header { border-bottom: none; }
 }
 
-@media (max-width: 560px) {
-  .bp-root { padding: var(--space-12); }
-  .bp-search__hint { display: none; }
-  .bp-card { padding: var(--space-8) var(--space-10); }
-  .bp-icon { width: 26px; height: 26px; }
-  .bp-icon svg { width: 15px; height: 15px; }
-  .bp-desc { display: none; }
+@container appdrawer (max-width: 260px) {
+  .app-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
+  .drawer { --drawer-tile: 28px; }
 }
 
-/* ── Electron fallback classes (applied from window width — index.jsx) ─── */
-.is-narrow .bp-root { padding: var(--space-16); }
-.is-narrow .bp-grid { grid-template-columns: 1fr; gap: var(--space-8); }
-.is-narrow .bp-card:hover { transform: none; }
-.is-tiny .bp-root { padding: var(--space-12); }
-.is-tiny .bp-search__hint { display: none; }
-.is-tiny .bp-card { padding: var(--space-8) var(--space-10); }
-.is-tiny .bp-icon { width: 26px; height: 26px; }
-.is-tiny .bp-icon svg { width: 15px; height: 15px; }
-.is-tiny .bp-desc { display: none; }
+/* Short panels: keep the search bar pinned and let only the grid scroll. */
+@media (max-height: 320px) {
+  .ibx-drawer-root { align-items: stretch; }
+  .drawer { display: flex; flex-direction: column; max-height: 100%; }
+  .drawer-header { flex-shrink: 0; }
+  .drawer-body { overflow: auto; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .bp-card,
-  .bp-icon,
-  .bp-search {
+  .app-tile,
+  .app-logo,
+  .search-row {
     transition: none;
   }
-  .bp-card:hover { transform: none; }
 }
