@@ -1445,21 +1445,17 @@ const App = () => {
 
   // ── Drag any panel to another screen ──────────────────────────────────
   // Hold a FlexLayout tab and drag it to another screen: hover over a screen
-  // tab in the titlebar (or reach the left/right edge) and that screen switches
-  // at once. Release the mouse to drop the panel into the visible screen.
+  // tab in the titlebar and that screen switches at once. Release the mouse to
+  // drop the panel into the visible screen.
   // FlexLayout tab drags are HTML5 drag events; a capture-phase dragstart
   // listener records which tab is being held, without touching their drag.
   // While a tab is held, body gets .ibx-tab-drag: webviews/iframes ignore the
   // pointer, so their drag events reach the window (a <webview> otherwise
   // swallows dragover/drop, and a drop on it would never move the panel).
-  const [edgeDir, setEdgeDir] = useState(null);
   const dragTabRef = useRef(null);        // { tabId, screenId, model } while a tab is held
-  const edgeArmedRef = useRef(true);      // false after an edge switch until mouse leaves the edge
   const clearDragState = useCallback(() => {
     dragTabRef.current = null;
-    edgeArmedRef.current = true;
     try { document.body.classList.remove("ibx-tab-drag"); } catch {}
-    setEdgeDir(null);
   }, []);
 
   useEffect(() => {
@@ -1505,14 +1501,12 @@ const App = () => {
       }
       return null;
     };
-    const EDGE_PX = 28;      // zone at the screen edge that switches screens
     const onDragStart = (e) => {
       try {
         const tabId = domTabId(e.target);
         if (!tabId) return;
         const hit = findDragNode(tabId);
         if (!hit || hit.node.getType?.() !== "tab") return;
-        edgeArmedRef.current = true;
         dragTabRef.current = { tabId: hit.node.getId(), screenId: activeScreenRef.current, model: hit.model };
         try { document.body.classList.add("ibx-tab-drag"); } catch {}
       } catch {}
@@ -1523,11 +1517,6 @@ const App = () => {
         return el ? el.getAttribute("data-screen-id") : null;
       } catch { return null; }
     };
-    const edgeAt = (x) => {
-      if (x >= window.innerWidth - EDGE_PX) return "next";
-      if (x <= EDGE_PX) return "prev";
-      return null;
-    };
     const onDragOver = (e) => {
       const drag = dragTabRef.current;
       if (!drag) return;
@@ -1536,24 +1525,9 @@ const App = () => {
       // Hovering another screen tab in the titlebar switches at once.
       const hoverSid = screenAt(x, y);
       if (hoverSid && hoverSid !== activeId) {
-        edgeArmedRef.current = true;
-        setEdgeDir(null);
         setActiveScreen(hoverSid);
         try { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } catch {}
         return;
-      }
-      // Reaching the left/right edge switches at once; the edge stays disarmed
-      // until the mouse moves away, so it does not keep cycling.
-      const dirName = edgeAt(x);
-      if (!dirName) {
-        edgeArmedRef.current = true;
-        setEdgeDir(null);
-      } else {
-        setEdgeDir(dirName);
-        if (screensRef.current.length >= 2 && edgeArmedRef.current) {
-          edgeArmedRef.current = false;
-          cycleScreens(dirName === "next" ? 1 : -1);
-        }
       }
       // Now that another screen is visible, FlexLayout's own drop handler on
       // it must not run: the held tab lives in the source screen's model.
@@ -1593,7 +1567,7 @@ const App = () => {
       events.forEach(([t, fn, cap]) => window.removeEventListener(t, fn, cap));
       try { document.body.classList.remove("ibx-tab-drag"); } catch {}
     };
-  }, [cycleScreens, moveTabToScreen, clearDragState, setActiveScreen]);
+  }, [moveTabToScreen, clearDragState, setActiveScreen]);
 
   // ── Onboarding check — only on first launch (or after data is cleared) ──────
   // It is a full page (components/Onboarding), not a modal. Save/Skip is handled
@@ -3901,7 +3875,6 @@ const App = () => {
         titlebarHost
       )}
 
-      {edgeDir && <div className="screen-edge-cue" data-dir={edgeDir} />}
       <div className="screens-viewport">
         <div
           className="screens-track"

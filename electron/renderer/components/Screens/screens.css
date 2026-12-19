@@ -110,28 +110,6 @@ body.ibx-tab-drag iframe {
   pointer-events: none !important;
 }
 
-/* Edge switch cue while a tab is held at the viewport edge */
-.screen-edge-cue {
-  position: fixed;
-  top: 24px;
-  bottom: 0;
-  width: 28px;
-  z-index: 12000;
-  pointer-events: none;
-  border-inline-start: 1px solid var(--accent);
-  border-inline-end: 1px solid var(--accent);
-}
-
-.screen-edge-cue[data-dir="next"] {
-  right: 0;
-  background: linear-gradient(to left, color-mix(in srgb, var(--accent) 34%, transparent), transparent);
-}
-
-.screen-edge-cue[data-dir="prev"] {
-  left: 0;
-  background: linear-gradient(to right, color-mix(in srgb, var(--accent) 34%, transparent), transparent);
-}
-
 .screen-tab__dot {
   width: 4px;
   height: 4px;
