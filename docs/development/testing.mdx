@@ -32,6 +32,7 @@ Two layers: fast Node unit tests (`npm test`) and Electron harnesses that boot t
 | `navigation.electron.cjs` | `test:navigation` | Palette + search: stale responses, replace-all guards, focus traps |
 | `project-files.electron.cjs` | `test:project-files` | File browser: rename, delete, clipboard, fallbacks, narrow panes |
 | `editor-tabs.electron.cjs` | `test:editor-tabs` | Tab lifecycle: dirty close, reopen, cycling, project switch races |
+| `editor-colors.electron.cjs` | `test:editor-colors` | Colour swatches (hex/rgb/hsl/named), native picker, alpha kept, format-preserving change, cancel |
 
 Harness flags: `--baseline` (skip a subset), `--screenshots` (writes to gitignored `.appdata/`), `--scale=`, `--panels=` (subset), `--audit`, `--extras-only`, `--short-only`.
 

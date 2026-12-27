@@ -5,6 +5,37 @@ Older releases: see [GitHub Releases](https://github.com/TheWonderlandStudio/Idi
 
 ## [Unreleased]
 
+## [0.1.34] - 2026-12-27
+
+### Added
+- **Editor language servers** - free, local LSP servers bundled with the app
+  (TypeScript/JavaScript/JSX/TSX, HTML, CSS/SCSS/Less, JSON, YAML, Python,
+  PHP, Shell and Dockerfile) bring completion, hover docs, signature help,
+  go-to-definition, rename, formatting and diagnostics to the editor and
+  Problems panel. No account, API key or network connection is required.
+- **Expanded syntax highlighting** - added CodeMirror legacy modes for Go,
+  Ruby, Lua, Perl, R, Julia, Swift, TOML, properties/INI, Protocol Buffers,
+  Haskell, Erlang, Clojure, Groovy, PowerShell, Diff, HTTP, Nginx, CMake,
+  Pascal, Fortran, Visual Basic, Tcl, Scheme, Crystal, D, Elm, Haxe,
+  Octave/MATLAB, Stylus, Pug, Jinja2, WebAssembly, Verilog/SystemVerilog and
+  VHDL, plus Dockerfile and Ruby filename detection.
+- **Colour swatches and picker** - colour values in CSS/SCSS/Less/Stylus,
+  HTML/Vue/Svelte, JS/TS/JSX/TSX, JSON, SVG and PHP now show a swatch that
+  opens the native colour picker. The value keeps its original format and
+  alpha is preserved; turn it off with the `colorDecorators` editor setting.
+- **Multi-screen workspace** - independent screens per project slide
+  horizontally in one track, each keeping its own layout, panels and scroll
+  state. Switch screens from the titlebar or with Ctrl+Space /
+  Ctrl+Shift+Space, drag tabs between screens, use Move to Screen in the tab
+  menu, and export/import per-screen layouts as `idiotbox-layout.json`.
+
+### Changed
+- **New Panel app drawer** - the panel picker is now an app-style drawer with
+  full-colour icons, search, keyboard navigation, usage-based ordering and
+  live extension views.
+- **Layouts** - removed the top border option from layouts and the tab
+  context menu.
+
 ## [0.1.33] - 2026-12-10
 
 ### Added

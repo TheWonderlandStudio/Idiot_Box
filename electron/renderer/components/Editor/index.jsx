@@ -37,7 +37,8 @@ import {
 } from "./shared.js";
 import { normalizeCmSettings, DEFAULT_CM_SETTINGS } from "./cm/settings.js";
 import { resolveCmLanguage, getLanguageSupport } from "./cm/languages.js";
-import { collectSyntaxDiagnostics, publishDiagnostics } from "./cm/diagnostics.js";
+import { collectSyntaxDiagnostics, publishDiagnostics, clearLspDiagnostics } from "./cm/diagnostics.js";
+import { getLspExtension } from "./cm/lsp.js";
 import { buildCmExtensions } from "./cm/extensions.js";
 import { createCmBridge, offsetToPos } from "./cm/bridge.js";
 import { applyGitChanges, parseUnifiedDiff } from "./cm/gitgutter.js";
@@ -356,6 +357,27 @@ const CodeMirrorEditorPanel = ({ config, nodeId }) => {
   }, [filePath, nodeId, hasProject, isIpynb, isDbFile]);
 
   // ── Extensions (memo; reconfigure keeps history) ──
+  // ── Free local language server (LSP) extension for this file ──
+  const [lspExt, setLspExt] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    setLspExt([]);
+    if (!filePath || isIpynb || isDbFile || binaryFile || !contentReady) return;
+    (async () => {
+      const ext = await getLspExtension({
+        filePath,
+        cmLangId: languageId,
+        rootPath: window.__currentProjectPath || null,
+      });
+      if (!cancelled && Array.isArray(ext) && ext.length) setLspExt(ext);
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+      try { clearLspDiagnostics(filePath); } catch {}
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filePath, languageId, isIpynb, isDbFile, binaryFile, contentReady, hasProject]);
+
   const extensions = useMemo(() => {
     const base = buildCmExtensions({
       settings: cmSettings,
@@ -363,6 +385,9 @@ const CodeMirrorEditorPanel = ({ config, nodeId }) => {
       languageId,
       getPath: () => pathRef.current,
     });
+    if (lspExt.length) {
+      try { base.push(...lspExt); } catch {}
+    }
     // Inline diff against the last-saved snapshot ("Compare with Saved").
     if (diffOriginal != null) {
       try {
@@ -375,7 +400,7 @@ const CodeMirrorEditorPanel = ({ config, nodeId }) => {
       } catch {}
     }
     return base;
-  }, [cmSettings, languageId, diffOriginal]);
+  }, [cmSettings, languageId, diffOriginal, lspExt]);
 
   // Lint on file load / language-mode change (even when the doc text is unchanged —
   // docChanged does not fire on tab switch; this effect catches it).

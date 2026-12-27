@@ -608,4 +608,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // miseTrust(dir) -> { ok } (best-effort project trust for mise.toml/.env)
   miseEnsure: () => ipcRenderer.invoke("mise:ensure"),
   miseTrust: (dir) => ipcRenderer.invoke("mise:trust", dir),
+
+  // ── Free local language servers (LSP) for the editor ─────────────────────
+  lspRequest: (server, rootPath) => ipcRenderer.invoke("lsp:request", { server, rootPath }),
+  lspSend: (id, message) => ipcRenderer.send("lsp:send", { id, message }),
+  lspStop: (id) => ipcRenderer.send("lsp:stop", { id }),
+  onLspEvent: (cb) => {
+    const h = (_e, payload) => cb(payload);
+    ipcRenderer.on("lsp:event", h);
+    return () => ipcRenderer.removeListener("lsp:event", h);
+  },
 });

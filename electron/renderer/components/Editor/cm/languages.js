@@ -1,10 +1,12 @@
-// cm/languages.js — language + CodeMirror support from extension/filename.
+// cm/languages.js — language + CodeMirror syntax support from extension/filename.
 //
 // Plain mapping: file extension (or well-known filename) -> canonical id ->
-// language extension. No content-sniffing, registry lookup, or snippet
-// merging — you get whatever the language package provides (keywords, tags, local
-// completions).
+// language extension. Modern grammars come from the @codemirror/lang-* packages;
+// extra languages (Go, Ruby, Shell, PowerShell, …) come from the official
+// @codemirror/legacy-modes stream parsers. Rich LSP features (completion, hover,
+// diagnostics, go-to-definition) are added separately in ./lsp.js.
 
+import { StreamLanguage } from "@codemirror/language";
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
 import { java } from "@codemirror/lang-java";
@@ -19,10 +21,61 @@ import { sql } from "@codemirror/lang-sql";
 import { xml } from "@codemirror/lang-xml";
 import { yaml } from "@codemirror/lang-yaml";
 
+// Legacy stream modes (syntax highlighting for many more languages).
+import { shell } from "@codemirror/legacy-modes/mode/shell";
+import { dockerFile } from "@codemirror/legacy-modes/mode/dockerfile";
+import { go } from "@codemirror/legacy-modes/mode/go";
+import { ruby } from "@codemirror/legacy-modes/mode/ruby";
+import { lua } from "@codemirror/legacy-modes/mode/lua";
+import { perl } from "@codemirror/legacy-modes/mode/perl";
+import { r } from "@codemirror/legacy-modes/mode/r";
+import { julia } from "@codemirror/legacy-modes/mode/julia";
+import { swift } from "@codemirror/legacy-modes/mode/swift";
+import { toml } from "@codemirror/legacy-modes/mode/toml";
+import { properties } from "@codemirror/legacy-modes/mode/properties";
+import { protobuf } from "@codemirror/legacy-modes/mode/protobuf";
+import { haskell } from "@codemirror/legacy-modes/mode/haskell";
+import { erlang } from "@codemirror/legacy-modes/mode/erlang";
+import { clojure } from "@codemirror/legacy-modes/mode/clojure";
+import { groovy } from "@codemirror/legacy-modes/mode/groovy";
+import { powerShell } from "@codemirror/legacy-modes/mode/powershell";
+import { diff } from "@codemirror/legacy-modes/mode/diff";
+import { http } from "@codemirror/legacy-modes/mode/http";
+import { nginx } from "@codemirror/legacy-modes/mode/nginx";
+import { cmake } from "@codemirror/legacy-modes/mode/cmake";
+import { pascal } from "@codemirror/legacy-modes/mode/pascal";
+import { fortran } from "@codemirror/legacy-modes/mode/fortran";
+import { vb } from "@codemirror/legacy-modes/mode/vb";
+import { tcl } from "@codemirror/legacy-modes/mode/tcl";
+import { scheme } from "@codemirror/legacy-modes/mode/scheme";
+import { crystal } from "@codemirror/legacy-modes/mode/crystal";
+import { d } from "@codemirror/legacy-modes/mode/d";
+import { elm } from "@codemirror/legacy-modes/mode/elm";
+import { haxe } from "@codemirror/legacy-modes/mode/haxe";
+import { octave } from "@codemirror/legacy-modes/mode/octave";
+import { stylus } from "@codemirror/legacy-modes/mode/stylus";
+import { pug } from "@codemirror/legacy-modes/mode/pug";
+import { jinja2 } from "@codemirror/legacy-modes/mode/jinja2";
+import { wast } from "@codemirror/legacy-modes/mode/wast";
+import { verilog } from "@codemirror/legacy-modes/mode/verilog";
+import { vhdl } from "@codemirror/legacy-modes/mode/vhdl";
+
+const LEGACY_MODES = {
+  shell, dockerfile: dockerFile, go, ruby, lua, perl, r, julia, swift, toml,
+  properties, protobuf, haskell, erlang, clojure, groovy, powershell: powerShell,
+  diff, http, nginx, cmake, pascal, fortran, vb, tcl, scheme, crystal, d, elm,
+  haxe, octave, stylus, pug, jinja2, wast, verilog, vhdl,
+};
+
 export const CM_LANG_IDS = [
   "plaintext", "javascript", "jsx", "typescript", "tsx", "json",
   "html", "css", "python", "java", "cpp", "php", "rust",
   "markdown", "mdx", "sql", "xml", "yaml",
+  "shell", "powershell", "dockerfile", "go", "ruby", "lua", "perl", "r",
+  "julia", "swift", "toml", "properties", "protobuf", "haskell", "erlang",
+  "clojure", "groovy", "diff", "http", "nginx", "cmake", "pascal", "fortran",
+  "vb", "tcl", "scheme", "crystal", "d", "elm", "haxe", "octave", "stylus",
+  "pug", "jinja2", "wast", "verilog", "vhdl",
 ];
 
 const EXT_MAP = {
@@ -40,12 +93,49 @@ const EXT_MAP = {
   sql: "sql",
   xml: "xml", xsl: "xml", svg: "xml",
   yaml: "yaml", yml: "yaml",
+  sh: "shell", bash: "shell", zsh: "shell", ksh: "shell",
+  ps1: "powershell", psm1: "powershell", psd1: "powershell",
+  go: "go",
+  rb: "ruby", gemspec: "ruby", rake: "ruby",
+  lua: "lua",
+  pl: "perl", pm: "perl",
+  r: "r",
+  jl: "julia",
+  swift: "swift",
+  toml: "toml",
+  ini: "properties", cfg: "properties", conf: "properties", properties: "properties",
+  proto: "protobuf",
+  hs: "haskell",
+  erl: "erlang", hrl: "erlang",
+  clj: "clojure", cljs: "clojure", cljc: "clojure", edn: "clojure",
+  groovy: "groovy", gradle: "groovy",
+  diff: "diff", patch: "diff",
+  http: "http",
+  cmake: "cmake",
+  pas: "pascal", pp: "pascal",
+  f: "fortran", f90: "fortran", f95: "fortran", f03: "fortran",
+  vb: "vb",
+  tcl: "tcl",
+  scm: "scheme", ss: "scheme",
+  cr: "crystal",
+  d: "d",
+  elm: "elm",
+  hx: "haxe",
+  m: "octave", matlab: "octave",
+  styl: "stylus",
+  pug: "pug", jade: "pug",
+  j2: "jinja2", jinja: "jinja2", jinja2: "jinja2",
+  wat: "wast", wast: "wast",
+  v: "verilog", vh: "verilog", sv: "verilog",
+  vhd: "vhdl", vhdl: "vhdl",
 };
 
 const FILENAME_MAP = {
-  dockerfile: "plaintext", containerfile: "plaintext",
+  dockerfile: "dockerfile", containerfile: "dockerfile",
+  "cmakelists.txt": "cmake",
+  "nginx.conf": "nginx",
   makefile: "plaintext", gnumakefile: "plaintext", jenkinsfile: "plaintext",
-  vagrantfile: "plaintext", gemfile: "plaintext", rakefile: "plaintext",
+  vagrantfile: "plaintext", gemfile: "ruby", rakefile: "ruby",
 };
 
 const DISPLAY_NAMES = {
@@ -54,6 +144,16 @@ const DISPLAY_NAMES = {
   html: "HTML", css: "CSS", python: "Python", java: "Java", cpp: "C++",
   php: "PHP", rust: "Rust", markdown: "Markdown", mdx: "MDX", sql: "SQL",
   xml: "XML", yaml: "YAML",
+  shell: "Shell Script", powershell: "PowerShell", dockerfile: "Dockerfile",
+  go: "Go", ruby: "Ruby", lua: "Lua", perl: "Perl", r: "R", julia: "Julia",
+  swift: "Swift", toml: "TOML", properties: "Properties / INI",
+  protobuf: "Protocol Buffers", haskell: "Haskell", erlang: "Erlang",
+  clojure: "Clojure", groovy: "Groovy", diff: "Diff", http: "HTTP",
+  nginx: "Nginx", cmake: "CMake", pascal: "Pascal", fortran: "Fortran",
+  vb: "Visual Basic", tcl: "Tcl", scheme: "Scheme", crystal: "Crystal",
+  d: "D", elm: "Elm", haxe: "Haxe", octave: "Octave / MATLAB",
+  stylus: "Stylus", pug: "Pug", jinja2: "Jinja2", wast: "WebAssembly",
+  verilog: "Verilog / SystemVerilog", vhdl: "VHDL",
 };
 
 const baseName = (p) => { try { return String(p || "").split(/[\\/]/).pop() || ""; } catch { return ""; } };
@@ -79,7 +179,6 @@ export const resolveCmLanguage = (filePath) => {
 
 export const displayNameFor = (cmId) => DISPLAY_NAMES[cmId] || cmId || "Plain Text";
 
-// You get whatever the language package provides — no extra merging.
 export const getLanguageSupport = (cmId) => {
   switch (cmId) {
     case "javascript": return [javascript({ jsx: false, typescript: false })];
@@ -99,6 +198,9 @@ export const getLanguageSupport = (cmId) => {
     case "sql":        return [sql()];
     case "xml":        return [xml()];
     case "yaml":       return [yaml()];
-    default:           return [];
+    default: {
+      const mode = LEGACY_MODES[cmId];
+      return mode ? [StreamLanguage.define(mode)] : [];
+    }
   }
 };

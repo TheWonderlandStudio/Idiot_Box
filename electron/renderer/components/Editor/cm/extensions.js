@@ -61,7 +61,7 @@ import {
   typographyExtension,
 } from "./visual.js";
 import { linksExtension } from "./goto.js";
-import { colorDecoratorExtension } from "./colors.js";
+import { colorDecoratorExtension, supportsColorDecorators } from "./colors.js";
 import { emmetExtension } from "./emmet.js";
 import { gitGutterExtension } from "./gitgutter.js";
 import { buildEditorKeymap } from "./keybindings.js";
@@ -134,8 +134,8 @@ export const buildCmExtensions = ({ settings, languageSupport = [], languageId =
   if (s.indentGuides !== false) { try { ext.push(...indentGuidesExtension()); } catch {} }
   if (s.bracketPairColorization !== false) { try { ext.push(bracketColorExtension()); } catch {} }
   if (s.highlightWhitespace) { try { ext.push(whitespaceExtension()); } catch {} }
-  if (s.colorDecorators !== false && /css|scss|less|sass/.test(languageId || "")) {
-    try { ext.push(colorDecoratorExtension()); } catch {}
+  if (s.colorDecorators !== false && supportsColorDecorators(languageId)) {
+    try { ext.push(colorDecoratorExtension(languageId)); } catch {}
   }
   try { ext.push(...linksExtension()); } catch {}
   if (s.gitGutter !== false) { try { ext.push(gitGutterExtension()); } catch {} }

@@ -181,6 +181,8 @@ try { require("./ai-chat").registerAiChat(); } catch (e) { console.warn("[main] 
 // ─── Project path tracking ───────────────────────────────────────────────────────
 let lastProjectPath = null;
 try { require("./opencode-panel").registerOpenCodePanel(() => lastProjectPath); } catch (e) { console.warn("[main] OpenCode panel not available:", e.message); }
+// Free local language servers (LSP) for the editor — completion, hover, diagnostics.
+try { require("./lsp").registerLsp(); } catch (e) { console.warn("[main] LSP not available:", e.message); }
 // App extension host — local folder installs, vscode-shim activation.
 let extHost = null;
 try {

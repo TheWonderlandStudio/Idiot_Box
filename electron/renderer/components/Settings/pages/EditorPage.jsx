@@ -215,7 +215,7 @@ const EditorPage = ({ settings, onSave }) => {
       <ToggleRow className="sw-row" flagKey="bracketPairColorization" on={bracketPairColorization} label="Bracket Pair Colorization" desc="Color matching brackets by nesting depth." />
       <ToggleRow className="sw-row" flagKey="highlightWhitespace" on={highlightWhitespace} label="Render Whitespace" desc="Show a dot for every space and arrow for tabs." />
       <ToggleRow className="sw-row" flagKey="fontLigatures" on={fontLigatures} label="Font Ligatures" desc="Enable programming ligatures (needs a ligature font)." />
-      <ToggleRow className="sw-row" flagKey="colorDecorators" on={colorDecorators} label="Color Decorators" desc="Show a colour swatch next to CSS colour values." />
+      <ToggleRow className="sw-row" flagKey="colorDecorators" on={colorDecorators} label="Color Decorators" desc="Show a colour swatch next to colour values in CSS, HTML, JS and other web files. Click the swatch to open the native colour picker." />
       </section>
 
       {/* ── Tab Size + Indent Unit ── */}
